@@ -44,6 +44,15 @@ Start here
    integration
    contributing
 
+Design specifications
+=====================
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Specifications
+
+   tfm_accel_spec
+
 The catalogue
 =============
 

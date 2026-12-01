@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to `tfa_csr` are documented here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this IP is versioned independently under
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- First release: the tfm_accel control and status registers behind the
+  axi4_lite_slave register port, with the sequencer's side-effect pulses,
+  W1C interrupts and five 64-bit performance counters.
