@@ -16,6 +16,7 @@ add_ip_category(ml
   tfa_gemm
   tfa_csr
   tfa_dma
+  tfm_accel
   mac_array
   cnn_accel
 )

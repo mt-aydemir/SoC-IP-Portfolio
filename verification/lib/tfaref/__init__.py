@@ -61,6 +61,12 @@ def _build() -> ctypes.CDLL:
         "tfa_ffi_domain": (u32, [ctypes.c_void_p]),
         "tfa_ffi_acc": (ctypes.POINTER(ctypes.c_int32),
                         [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]),
+        "tfa_ffi_new_system": (ctypes.c_void_p,
+                               [ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint64]),
+        "tfa_ffi_error_window": (None, [ctypes.c_void_p, ctypes.c_uint64, ctypes.c_uint64]),
+        "tfa_ffi_csr_read": (u32, [ctypes.c_void_p, u32]),
+        "tfa_ffi_csr_write": (None, [ctypes.c_void_p, u32, u32]),
+        "tfa_ffi_irq": (ctypes.c_int, [ctypes.c_void_p]),
     }
     for name, (res, args) in sigs.items():
         fn = getattr(lib, name)
@@ -189,6 +195,18 @@ def cmd_drainf(acc_row: int, dst_row: int, count: int, scale: int) -> bytes:
                   (96, 32, scale)])
 
 
+def cmd_dma(store: bool, ddr: int, region: int, row: int, rows: int, stride: int = 0,
+            irq: bool = False) -> bytes:
+    """LOAD (0x10) or STORE (0x11), spec section 7.2."""
+    return _pack([(0, 8, 0x11 if store else 0x10), (8, 1, int(irq)), (16, 40, ddr),
+                  (64, 3, region), (80, 16, row), (96, 16, rows), (112, 16, stride)])
+
+
+def cmd_ctrl(halt: bool = False, irq: bool = False) -> bytes:
+    """NOP (0x00) or HALT (0x01), spec section 7.1."""
+    return _pack([(0, 8, int(halt)), (8, 1, int(irq))])
+
+
 class Machine:
     """One golden-model instance without DRAM: local memories, scalar
     registers and command execution."""
@@ -235,9 +253,40 @@ class Machine:
         return lib().tfa_ffi_domain(self._m)
 
 
+class System(Machine):
+    """A golden-model machine with DRAM, driven through its CSRs: a TAIL
+    write runs the ring to completion at once (the model has no time)."""
+
+    def __init__(self, array_n: int, dram_bytes: int) -> None:
+        self._dram = (ctypes.c_uint8 * dram_bytes)()
+        self._m = lib().tfa_ffi_new_system(array_n, ctypes.addressof(self._dram), dram_bytes)
+        if not self._m:
+            raise RuntimeError("tfa_ffi_new_system failed")
+        self.array_n = array_n
+
+    @property
+    def dram(self) -> memoryview:
+        """A writable view of DRAM."""
+        return memoryview(self._dram).cast("B")
+
+    def error_window(self, lo: int, hi: int) -> None:
+        """Accesses touching [lo, hi) fail like an AXI SLVERR; lo = hi = 0 clears."""
+        lib().tfa_ffi_error_window(self._m, lo, hi)
+
+    def csr_read(self, off: int) -> int:
+        return lib().tfa_ffi_csr_read(self._m, off)
+
+    def csr_write(self, off: int, val: int) -> None:
+        lib().tfa_ffi_csr_write(self._m, off, val & 0xFFFFFFFF)
+
+    @property
+    def irq(self) -> int:
+        return lib().tfa_ffi_irq(self._m)
+
+
 __all__ = [
     "ASPM", "WSPM", "VSPM", "PARAM", "OPCODES", "cmd_vec", "cmd_scalar", "cmd_gemm",
-    "cmd_drainq", "cmd_drainf", "Machine",
+    "cmd_drainq", "cmd_drainf", "cmd_dma", "cmd_ctrl", "Machine", "System",
     "MODEL_DIR", "lib", "f32_add", "f32_mul_bf16", "f32_to_bf16", "f32_max",
     "i32_to_f32", "f32_to_int", "f32_quant8", "sfu_exp", "sfu_recip",
     "sfu_rsqrt", "sfu_gelu",

@@ -299,7 +299,9 @@ rows `p_row .. p_row+ARRAY_N−1`, one 16-byte row per output column:
 
 `out = clamp(rnd((acc + bias) · mult / 2^shift) + out_zp, out_min, out_max)`
 with the sum and product exact and `rnd` rounding ties away from zero — the
-existing `requant_int8` contract. `relu=1` raises `out_min` to `out_zp`.
+existing `requant_int8` contract. `relu=1` raises `out_min` to `out_zp`. A parameter row must keep
+`out_min ≤ out_max` (and, with `relu`, `out_zp ≤ out_max`); the result for
+any other row is unspecified, and the RTL asserts the rule in simulation.
 `dst_region` is ASPM or WSPM — writing to WSPM is how K and V become weights
 for the attention products. With `transpose=1`, `count` must be a multiple of
 `ARRAY_N` and each `ARRAY_N × ARRAY_N` block is written transposed (`Kᵀ` for
