@@ -31,5 +31,6 @@ executor, and all memories, the scalar registers and the domain flag are
 compared after each one. The SV testbench runs a short program with
 hand-computed results.
 
-The unit is not synthesised at this level: eight lanes are beyond YoWASP's
-time budget in CI. The lane is synthesised as its own IP.
+The unit is synthesised hierarchically: eight lanes are beyond YoWASP's
+time budget in CI, so the lane, synthesised and timed as its own IP, is a
+blackbox here, and this IP's netlist and timing are the controller's.

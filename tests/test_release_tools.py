@@ -48,6 +48,8 @@ REPORTS = {
     "sim/bad.test_bad.xml":
         '<testsuites><testsuite><testcase name="a"><failure/></testcase></testsuite></testsuites>',
     "synth/good.json": json.dumps({"status": "pass", "total_cells": 128, "area": 209.4}),
+    "synth/top.json": json.dumps({"status": "pass", "total_cells": 900, "area": 1.5,
+                                  "blackboxes": ["leaf", "ram_sdp"]}),
     "sta/good.rpt": "  3.6870   slack (MET)\n  1.2500   slack (MET)\n",
     "sta/bad.rpt": "  -0.5000   slack (VIOLATED)\n",
     # Check-only: unconstrained paths print a negative slack nobody judges.
@@ -63,6 +65,7 @@ EXPECTED = {  # report -> (passed, text that must appear in its cell)
     "sim/good.test_good.xml": (True, "2/2 tests"),
     "sim/bad.test_bad.xml": (False, "0/1 tests"),
     "synth/good.json": (True, "128 cells"),
+    "synth/top.json": (True, "900 cells, area 1.5, without leaf, ram_sdp"),
     "sta/good.rpt": (True, "worst slack 1.25 ns"),
     "sta/bad.rpt": (False, "worst slack -0.5 ns"),
     "sta/check.sdc.rpt": (True, "constraints applied"),
@@ -121,7 +124,7 @@ def check_site(root: Path, tmp: Path) -> list[str]:
             errors.append(f"{rel}: expected a {'pass' if ok else 'fail'} cell linking it")
         if text not in page:
             errors.append(f"{rel}: summary text {text!r} missing")
-    if "7 of 11 reports passed" not in page:
+    if "8 of 12 reports passed" not in page:
         errors.append("headline count wrong")
     return errors
 

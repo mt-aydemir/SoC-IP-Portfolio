@@ -4,6 +4,13 @@
 Elaborates one IP, maps it onto the portfolio's generic reference standard
 cell library and emits a gate level netlist plus an area/cell-count report.
 
+``--blackbox MODULE`` synthesises hierarchically: every instance of MODULE,
+at whatever parameters it was elaborated with, is kept as a blackbox with its
+ports, and its contents are neither mapped nor counted. It is for blocks that
+are synthesised and timed as IPs of their own, inside a top too large to
+synthesise flat; the report lists them, so no area figure is read as the
+whole design's.
+
 The flow deliberately uses a generic library rather than any FPGA vendor
 technology: the goal is a portable, reproducible check that the RTL is
 synthesisable and a relative area figure that can be tracked over time.
@@ -34,8 +41,8 @@ SYNTH_SCRIPT = """\
 #                       choose cells.
 read_liberty -lib {liberty}
 {read_cmds}
-hierarchy -check -top {top}{chparams}
-proc
+{elaborate}
+{blackboxes}proc
 opt_expr
 opt_clean
 check
@@ -76,6 +83,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--param", action="append", default=[])
     p.add_argument("--define", action="append", default=[])
     p.add_argument("--sources", nargs="+", required=True)
+    p.add_argument("--blackbox", action="append", default=[], metavar="MODULE",
+                   help="keep every instance of MODULE as a blackbox")
     return p.parse_args()
 
 
@@ -85,27 +94,55 @@ def parse_args() -> argparse.Namespace:
 # the identical design elaborates and maps cleanly with the override omitted.
 #
 # Seen on the WebAssembly build (yowasp-yosys); a native build may not have it.
-# The driver retries without the overrides rather than reporting a failure it
-# cannot act on, and says so loudly in both the log and the report.
+# The driver retries with the `chparam` command instead, which derives the
+# top before `hierarchy` runs and does not reach the assertion; only if that
+# fails too does it fall back to the RTL defaults. Either retry is said
+# loudly in both the log and the report.
 CHPARAM_BUG_SIGNATURE = "modules_.count(module->name) == 0"
+
+# How the parameters reach the top, in the order the driver tries them.
+PARAMS_HIERARCHY = "hierarchy -chparam"
+PARAMS_COMMAND = "chparam"
+PARAMS_NONE = "RTL defaults"
 
 
 def build_script(args: argparse.Namespace, out_dir: Path,
-                 with_params: bool = True) -> str:
+                 params: str = PARAMS_HIERARCHY) -> str:
     defines = " ".join(f"-D{d}" for d in ["SYNTHESIS"] + args.define)
     read_cmds = "\n".join(
         f"read_verilog -sv {defines} {Path(os.path.abspath(s))}" for s in args.sources)
 
-    chparams = ""
-    if with_params:
-        for item in args.param:
-            key, _, value = item.partition("=")
-            chparams += f" -chparam {key.strip()} {value.strip()}"
+    pairs = [(k.strip(), v.strip())
+             for k, _, v in (item.partition("=") for item in args.param)]
+    if params == PARAMS_COMMAND and pairs:
+        # chparam derives the top as $paramod...\<top>; -auto-top finds it
+        # and rename -top gives it back the name STA links against.
+        sets = " ".join(f"-set {k} {v}" for k, v in pairs)
+        elaborate = (f"chparam {sets} {args.top}\n"
+                     f"hierarchy -check -auto-top\n"
+                     f"rename -top {args.top}")
+    else:
+        chparams = ""
+        if params == PARAMS_HIERARCHY:
+            chparams = "".join(f" -chparam {k} {v}" for k, v in pairs)
+        elaborate = f"hierarchy -check -top {args.top}{chparams}"
+
+    # A parameterised instance is a derived module: $paramod\<name>\<params>,
+    # or $paramod$<hash>\<name> when the parameter list is long. All three
+    # forms are matched. The second hierarchy pass drops the modules that only
+    # the blackboxed ones used, so they are not synthesised either.
+    blackboxes = ""
+    if args.blackbox:
+        blackboxes = "".join(
+            f"blackbox ={m} =$paramod\\{m}\\* =$paramod*\\{m}\n"
+            for m in args.blackbox)
+        blackboxes += f"hierarchy -top {args.top}\n"
 
     return SYNTH_SCRIPT.format(
         read_cmds=read_cmds,
         top=args.top,
-        chparams=chparams,
+        elaborate=elaborate,
+        blackboxes=blackboxes,
         liberty=Path(os.path.abspath(args.liberty)),
         netlist=out_dir / f"{args.name}.mapped.v",
         json_out=out_dir / f"{args.name}.netlist.json",
@@ -143,27 +180,34 @@ def main() -> int:
     report = Path(args.report)
     report.parent.mkdir(parents=True, exist_ok=True)
 
-    def run(with_params: bool) -> tuple[subprocess.CompletedProcess, str]:
+    def run(params: str) -> tuple[subprocess.CompletedProcess, str]:
         path = out_dir / f"{args.name}.ys"
-        path.write_text(build_script(args, out_dir, with_params), encoding="utf-8")
+        path.write_text(build_script(args, out_dir, params), encoding="utf-8")
         completed = subprocess.run(
             [args.yosys, "-q", "-s", str(path)], capture_output=True, text=True)
         return completed, completed.stdout + completed.stderr
 
-    script_path = out_dir / f"{args.name}.ys"
-    proc, log = run(with_params=True)
+    params = PARAMS_HIERARCHY
+    proc, log = run(params)
 
-    parameters_applied = True
     if proc.returncode != 0 and CHPARAM_BUG_SIGNATURE in log and args.param:
         sys.stderr.write(
             f"SYNTH WARNING: {args.name}: this Yosys build aborts on "
-            f"'hierarchy -chparam' (internal assertion). Retrying at the RTL "
-            f"default parameters; the netlist below is NOT the configuration "
-            f"the simulation used.\n")
-        proc, retry_log = run(with_params=False)
-        log = (log + "\n# ---- retry without -chparam, see "
+            f"'hierarchy -chparam' (internal assertion). Retrying with the "
+            f"chparam command.\n")
+        params = PARAMS_COMMAND
+        proc, retry_log = run(params)
+        log = (log + "\n# ---- retry with the chparam command, see "
                "CHPARAM_BUG_SIGNATURE in run_synth.py ----\n" + retry_log)
-        parameters_applied = False
+        if proc.returncode != 0:
+            sys.stderr.write(
+                f"SYNTH WARNING: {args.name}: the chparam command failed too. "
+                f"Retrying at the RTL default parameters; the netlist below is "
+                f"NOT the configuration the simulation used.\n")
+            params = PARAMS_NONE
+            proc, retry_log = run(params)
+            log = (log + "\n# ---- retry at the RTL defaults ----\n" + retry_log)
+    parameters_applied = params != PARAMS_NONE or not args.param
 
     (out_dir / f"{args.name}.yosys.log").write_text(log, encoding="utf-8")
 
@@ -179,6 +223,9 @@ def main() -> int:
         # reflects the RTL defaults instead. Anything comparing area across
         # configurations must check this flag.
         "parameters_applied": parameters_applied,
+        "parameters_method": params,
+        # Synthesised and timed as IPs of their own; not in the figures below.
+        "blackboxes": args.blackbox,
         "netlist": str(netlist),
         "liberty": str(Path(os.path.abspath(args.liberty))),
         **summarise(out_dir / f"{args.name}.stat.json", log),

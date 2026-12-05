@@ -42,7 +42,11 @@ def read_synth(path: Path) -> tuple[bool, str]:
     data = json.loads(path.read_text(encoding="utf-8"))
     ok = data.get("status") == "pass"
     if "total_cells" in data:
-        return ok, f"{data['total_cells']} cells, area {data.get('area', '?')}"
+        note = f"{data['total_cells']} cells, area {data.get('area', '?')}"
+        # Hierarchical synthesis: the figures leave the blackboxes out.
+        if data.get("blackboxes"):
+            note += f", without {', '.join(data['blackboxes'])}"
+        return ok, note
     return ok, str(data.get("status", "?"))
 
 

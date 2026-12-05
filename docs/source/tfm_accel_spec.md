@@ -517,6 +517,7 @@ optimisation once the full accelerator runs.
 
 Area: each lane carries a full `tfa_sfu` (≈ 14 k cells on the generic
 library), so eight lanes are of the order of 150–200 k cells — well past what
-YoWASP synthesises inside CI's time budget. The IP-level flow will
-synthesise and time the lane and the controller separately; the full vector
-unit is synthesised in the top-level build only.
+YoWASP synthesises inside CI's time budget. The flow synthesises and times
+the lane as its own IP, and the controller - and the accelerator's top -
+hierarchically, with the lane and the other separately timed blocks kept as
+blackboxes.

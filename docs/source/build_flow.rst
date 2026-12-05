@@ -154,6 +154,14 @@ Arguments
    * - ``FORMAL_PARAMS``
      - ``NAME=VALUE`` parameters of the wrapper. ``PARAMS`` do not apply:
        proofs run at small configurations of their own.
+   * - ``SYNTH_ARGS``
+     - Extra arguments for ``run_synth.py``. ``--blackbox MODULE`` synthesises
+       hierarchically: every instance of an IP that is synthesised and timed
+       on its own is kept as a blackbox, so a top too large to synthesise flat
+       still gets a netlist and timing for everything between those blocks.
+       The synthesis report lists the blackboxes, and STA times the paths
+       between registers of the top; a path that starts or ends at a
+       blackbox's pin is left to the block's own analysis.
    * - ``NO_LINT`` ``NO_SIM`` ``NO_SYNTH`` ``NO_STA``
      - Opt out of a stage. Used only where a stage is meaningless, for example
        timing analysis on a purely combinational block.

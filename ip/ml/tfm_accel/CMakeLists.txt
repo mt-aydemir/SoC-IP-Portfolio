@@ -9,11 +9,16 @@
 # cocotb system test compares the whole machine against it through DRAM and
 # the registers.
 #
-# NO_SYNTH / NO_STA: the vector unit alone is about 177 000 generic cells
-# (see tfa_vu) and the local memories are flip-flop arrays in this
-# vendor-independent flow. A reduced configuration that fits the flow is
-# planned; until then every block it is made of is synthesised and timed as
-# its own IP, except tfa_vu, whose lane is.
+# Synthesised hierarchically. Flat, the vector unit alone is about 177 000
+# generic cells and the local memories are flip-flop arrays in this
+# vendor-independent flow, far beyond what YoWASP synthesises in the
+# regression's time budget. The blocks below are synthesised and timed as
+# IPs of their own and are blackboxes here: the lane of the vector unit, the
+# systolic array and the requantisers of the matrix path, and the memories,
+# which an implementation builds from SRAM macros or block RAM. This IP's
+# netlist is everything else - sequencer, registers, DMA, scratchpad
+# banking, the controllers of both paths - and its timing the paths between
+# their registers.
 #
 # LINT_ARGS -Wno-SYNCASYNCNET: systolic_pe resets synchronously, so that its
 # multiply-accumulate fits a DSP block, while the control logic around it
@@ -33,8 +38,8 @@ add_ip(
   COCOTB_MODULES  test_tfm_accel
   CLOCK_PERIOD_NS 6.5
   CLOCK_PORT      clk
-  NO_SYNTH
-  NO_STA
+  SYNTH_ARGS      --blackbox tfa_vu_lane --blackbox systolic_array
+                  --blackbox requant_int8 --blackbox ram_sdp
   STA_SDC         scripts/tfm_accel.sdc
   SDC_INST_VAR    TFM_ACCEL_INST
 )

@@ -81,7 +81,8 @@ endfunction()
 #   COCOTB_MODULES  python test modules living in <ip>/cocotb
 #   PARAMS          NAME=VALUE elaboration parameters for sim/synth/sta
 #   LINT_ARGS       extra Verilator arguments
-#   SYNTH_ARGS      extra arguments forwarded to run_synth.py
+#   SYNTH_ARGS      extra arguments forwarded to run_synth.py, e.g.
+#                   --blackbox MODULE for hierarchical synthesis
 #   SDC_VARS        NAME=TCL variables set before STA_SDC is sourced, e.g.
 #                   "SYNC_DST=[get_clocks clk]"
 #   SDC_CLOCKS      further clock ports for the check-only test; CLOCK_PORT

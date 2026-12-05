@@ -47,4 +47,4 @@ ASPM or WSPM by the command's region.
 |---|---|
 | cocotb | Every command runs on the RTL **and on the golden model's command executor** (`tfaref.Machine`, that is `tfa_exec`); after each one the whole VSPM, both int8 scratchpads, the eight scalar registers and the domain flag must match. Softmax and LayerNorm rows as the driver issues them, reductions over 1–9, 37 and 128 rows, the domain flag, and 400 random legal commands over all 17 opcodes. A one-cycle timing mutant in the reduction path is caught. |
 | SV testbench | a short program on exactly representable data with hand-computed results |
-| synth / STA | Not at this level (`NO_SYNTH`): eight lanes are about 177 000 cells, beyond YoWASP's time budget in CI. The lane is synthesised as its own IP; the whole unit is synthesised in the accelerator's top-level build. |
+| synth / STA | Hierarchical (`--blackbox tfa_vu_lane`): eight lanes are about 177 000 cells, beyond YoWASP's time budget in CI, so the lane is synthesised and timed as its own IP and is a blackbox here. The controller with its reduction units is about 42 000 cells; OpenSTA at 5 ns times the paths between its registers. |
