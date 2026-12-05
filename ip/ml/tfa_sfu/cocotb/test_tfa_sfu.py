@@ -29,7 +29,7 @@ import tfaref
 from socip import ClockDomain, RandomStream, assert_eq, describe, sample
 
 CLK_PERIOD_NS = 5.0
-LATENCY = 11
+LATENCY = 13
 
 F_EXP, F_RECIP, F_RSQRT, F_GELU = range(4)
 F_NAMES = ["EXP", "RECIP", "RSQRT", "GELU"]

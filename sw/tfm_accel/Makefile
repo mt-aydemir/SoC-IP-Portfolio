@@ -1,8 +1,9 @@
 #=============================================================================
 # sw/tfm_accel/Makefile
 #
-#   make test    builds and runs the golden-model self-test with the system
-#                compiler. No board, no Xilinx headers; this is what CI runs.
+#   make test      builds and runs, with the system compiler, the golden-model
+#                  self-test and the driver test (the bring-up program
+#                  against the model as the device). This is what CI runs.
 #
 # Copyright (c) 2026 SoC IP Portfolio Contributors
 # SPDX-License-Identifier: Apache-2.0
@@ -17,6 +18,7 @@ HOST_INC    := -Iinclude -Imodel
 
 MODEL_SRC := model/tfa_fp.c model/tfa_sfu.c model/tfa_model.c
 HOST_SRC  := $(MODEL_SRC) test/test_host.c
+DRV_SRC   := src/tfa_drv.c src/tfa_selfcheck.c
 
 .PHONY: all test clean
 
@@ -28,8 +30,12 @@ $(BUILD):
 $(BUILD)/test_host: $(HOST_SRC) $(wildcard model/*.h include/*.h) | $(BUILD)
 	$(HOST_CC) $(HOST_CFLAGS) $(HOST_INC) $(HOST_SRC) -lm -o $@
 
-test: $(BUILD)/test_host
+$(BUILD)/test_drv: $(MODEL_SRC) $(DRV_SRC) test/test_drv.c $(wildcard model/*.h include/*.h) | $(BUILD)
+	$(HOST_CC) $(HOST_CFLAGS) $(HOST_INC) $(MODEL_SRC) $(DRV_SRC) test/test_drv.c -lm -o $@
+
+test: $(BUILD)/test_host $(BUILD)/test_drv
 	$(BUILD)/test_host
+	$(BUILD)/test_drv
 
 clean:
 	rm -rf $(BUILD)

@@ -90,7 +90,8 @@ module tfa_sfu_recip (
 
   logic        sign_q, zero_q, rsqrt_q;
   logic [7:0]  ex_q;
-  logic [17:0] y0_q, y1_q;
+  logic [17:0] y0_q;
+  logic signed [18:0] diff_q;
   logic [9:0]  r_q;
 
   always_ff @(posedge clk) begin
@@ -99,14 +100,16 @@ module tfa_sfu_recip (
     rsqrt_q <= rsqrt;
     ex_q    <= ex;
     y0_q    <= tab_y0;
-    y1_q    <= tab_y1;
+    // The segment's slope, here rather than in stage 2: there it put a
+    // carry chain in front of the multiplier (on the K26, the last path
+    // over 5 ns in the vector unit).
+    diff_q  <= $signed({1'b0, tab_y1}) - $signed({1'b0, tab_y0});
     r_q     <= frac[16:7];
   end
 
   //---------------------------------------------------------------------------
   // Stage 2: interpolate and pack
   //---------------------------------------------------------------------------
-  logic signed [18:0] diff;
   logic signed [29:0] step;
   // m is in [2^15, 2^16]: bit 15 is the implied leading one unless m[16].
   /* verilator lint_off UNUSEDSIGNAL */
@@ -118,8 +121,7 @@ module tfa_sfu_recip (
   logic               domain_d;
 
   always_comb begin
-    diff   = $signed({1'b0, y1_q}) - $signed({1'b0, y0_q});
-    step   = (30'(diff) * $signed({1'b0, r_q}) + 30'sd512) >>> 10;
+    step   = (30'(diff_q) * $signed({1'b0, r_q}) + 30'sd512) >>> 10;
     m      = 17'(30'($signed({1'b0, y0_q})) + step);
     mfrac  = m[16] ? 23'd0 : {m[14:0], 8'd0};
     e_unb  = $signed({2'b00, ex_q}) - 10'sd127;

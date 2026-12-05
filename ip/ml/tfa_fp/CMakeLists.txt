@@ -18,5 +18,5 @@ add_ip(
   SDC_INST_VAR    TFA_FP_INST
   FORMAL_TOP      tfa_fp_formal
   FORMAL_SOURCES  formal/tfa_fp_formal.sv
-  FORMAL_DEPTH    4
+  FORMAL_DEPTH    5
 )

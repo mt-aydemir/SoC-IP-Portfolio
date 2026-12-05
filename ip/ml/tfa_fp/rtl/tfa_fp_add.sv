@@ -7,9 +7,11 @@
 //               overflow saturates), and an exact zero sum is +0 unless both
 //               operands are -0.
 //
-// Stage 1 canonicalises the operands, swaps them so that the first has the
-// larger exponent, aligns the second and adds or subtracts. Stage 2 finds
-// the leading one, normalises and rounds.
+// Stage 1 canonicalises the operands and swaps them so that the first has
+// the larger exponent. Stage 2 aligns the second and adds or subtracts.
+// Stage 3 finds the leading one, normalises and rounds. In two stages (all
+// of the first two in one) the first was a 6.5 ns path on the K26, which
+// kept the vector unit from 200 MHz.
 //
 // Why three guard bits and a sticky bit are exact: the significands enter
 // as {1.m, 000}. An exponent gap of up to 3 shifts nothing out, so the sum
@@ -25,7 +27,7 @@
 //   in_valid, a, b       operands; one operation per cycle, never stalls
 //   out_valid, y         result, LATENCY cycles later
 //
-// Latency     : 2 clock cycles, fully pipelined
+// Latency     : 3 clock cycles, fully pipelined
 // Throughput  : one operation per cycle
 // Reset       : only the valid pipeline is reset; the data path is not
 //
@@ -47,7 +49,7 @@ module tfa_fp_add (
 );
 
   //---------------------------------------------------------------------------
-  // Stage 1: canonicalise, swap, align, add
+  // Stage 1: canonicalise and swap
   //---------------------------------------------------------------------------
   logic [7:0]  ea, eb;
   logic [23:0] ma, mb;
@@ -63,50 +65,18 @@ module tfa_fp_add (
   end
 
   logic        swap;
-  logic        s_big, s_small;
-  logic [7:0]  e_big, gap;
-  logic [23:0] m_big, m_small;
-  logic [4:0]  shamt;
-  logic [53:0] shifted;
-  logic [26:0] aligned;
-  logic [27:0] op_big, op_small, diff, sum1;
-  logic        sign1;
+  logic [7:0]  gap;
 
   always_comb begin
-    swap    = (eb > ea);
-    s_big   = swap ? b[31] : a[31];
-    s_small = swap ? a[31] : b[31];
-    e_big   = swap ? eb : ea;
-    gap     = swap ? (eb - ea) : (ea - eb);
-    m_big   = swap ? mb : ma;
-    m_small = swap ? ma : mb;
-
-    // Gaps of 27 and more leave nothing but the sticky bit.
-    shamt   = (gap > 8'd27) ? 5'd27 : gap[4:0];
-    shifted = {m_small, 3'b000, 27'd0} >> shamt;
-    aligned = {shifted[53:28], shifted[27] | (|shifted[26:0])};
-
-    op_big   = {1'b0, m_big, 3'b000};
-    op_small = {1'b0, aligned};
-    diff     = op_big - op_small;
-    if (s_big == s_small) begin
-      sum1  = op_big + op_small;
-      sign1 = s_big;
-    end else if (diff[27]) begin
-      // Equal exponents and a larger second significand.
-      sum1  = op_small - op_big;
-      sign1 = s_small;
-    end else begin
-      sum1  = diff;
-      sign1 = s_big;
-    end
+    swap = (eb > ea);
+    gap  = swap ? (eb - ea) : (ea - eb);
   end
 
   logic        v1;
-  logic        sign_q;
-  logic        zero_q;
-  logic [7:0]  exp_q;
-  logic [27:0] mag_q;
+  logic        s_big1, s_small1, negz1;
+  logic [7:0]  e_big1;
+  logic [23:0] m_big1, m_small1;
+  logic [4:0]  shamt1;
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -117,15 +87,72 @@ module tfa_fp_add (
   end
 
   always_ff @(posedge clk) begin
-    exp_q  <= e_big;
-    mag_q  <= sum1;
-    zero_q <= (sum1 == 28'd0);
+    s_big1   <= swap ? b[31] : a[31];
+    s_small1 <= swap ? a[31] : b[31];
+    e_big1   <= swap ? eb : ea;
+    m_big1   <= swap ? mb : ma;
+    m_small1 <= swap ? ma : mb;
+    // Gaps of 27 and more leave nothing but the sticky bit.
+    shamt1   <= (gap > 8'd27) ? 5'd27 : gap[4:0];
     // -0 only for (-0) + (-0); an exact cancellation is +0.
-    sign_q <= (sum1 == 28'd0) ? (a_zero && b_zero && a[31] && b[31]) : sign1;
+    negz1    <= a_zero && b_zero && a[31] && b[31];
   end
 
   //---------------------------------------------------------------------------
-  // Stage 2: normalise and round
+  // Stage 2: align, add or subtract
+  //---------------------------------------------------------------------------
+  logic [53:0] shifted;
+  logic [26:0] aligned;
+  logic [27:0] op_big, op_small, diff, sum1;
+  logic        sign1;
+
+  always_comb begin
+    shifted = {m_small1, 3'b000, 27'd0} >> shamt1;
+    aligned = {shifted[53:28], shifted[27] | (|shifted[26:0])};
+
+    op_big   = {1'b0, m_big1, 3'b000};
+    op_small = {1'b0, aligned};
+    diff     = op_big - op_small;
+    if (s_big1 == s_small1) begin
+      sum1  = op_big + op_small;
+      sign1 = s_big1;
+    end else if (diff[27]) begin
+      // Equal exponents and a larger second significand.
+      sum1  = op_small - op_big;
+      sign1 = s_small1;
+    end else begin
+      sum1  = diff;
+      sign1 = s_big1;
+    end
+  end
+
+  logic        v2;
+  logic        sign2, negz2;
+  logic [7:0]  exp_q;
+  logic [27:0] mag_q;
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      v2 <= 1'b0;
+    end else begin
+      v2 <= v1;
+    end
+  end
+
+  always_ff @(posedge clk) begin
+    exp_q <= e_big1;
+    mag_q <= sum1;
+    sign2 <= sign1;
+    negz2 <= negz1;
+  end
+
+  // The sign of a zero sum is decided here, from the registered sum
+  logic zero_q, sign_q;
+  assign zero_q = (mag_q == 28'd0);
+  assign sign_q = zero_q ? negz2 : sign2;
+
+  //---------------------------------------------------------------------------
+  // Stage 3: normalise and round
   //---------------------------------------------------------------------------
   logic [4:0]  lead;
   logic [27:0] norm;
@@ -156,7 +183,7 @@ module tfa_fp_add (
     if (!rst_n) begin
       out_valid <= 1'b0;
     end else begin
-      out_valid <= v1;
+      out_valid <= v2;
     end
   end
 

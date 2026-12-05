@@ -11,12 +11,12 @@
 // command-static inputs never change under elements in flight.
 //
 //   element-wise  VADD .. VGELU, VQUANT, VDEQ: row a + r (and b + r) is read
-//                 in cycle r, its result is written to row d + r nineteen
-//                 lane cycles later. d = a is safe: every row is read before
+//                 in cycle r, its result is written to row d + r
+//                 twenty-three lane cycles later. d = a is safe: every row is read before
 //                 the cycle in which it is overwritten.
 //   reductions    VMAXR, VSUMR, VSSQR: each lane's results go to its own
 //                 accumulator unit, row r into sub-accumulator r mod 4, so
-//                 the stream never waits for the unit's two-cycle latency.
+//                 the stream never waits for the unit's three-cycle latency.
 //                 The 32 partial results then pass through the tree of
 //                 specification section 6.1 on one tail unit, level by
 //                 level: 16 + 8 + 4 + 2 + 1 operations.
@@ -207,8 +207,8 @@ module tfa_vu #(
   assign red_max = (op_q == OP_VMAXR);
 
   logic [1:0]  sub;                 // retired mod 4, the sub-accumulator
-  logic [1:0]  sub_d [1:2];
-  logic        acc_v_d [1:2];
+  logic [1:0]  sub_d [1:3];
+  logic        acc_v_d [1:3];
   logic [31:0] acc_y [LANES];
 
   assign sub = retired[1:0];
@@ -234,7 +234,12 @@ module tfa_vu #(
         .out_valid (max_v),
         .y         (max_y)
       );
-      assign acc_y[gl] = red_max ? max_y : add_y;
+      // The adder takes three cycles, the max two: one register aligns them
+      logic [31:0] max_y_d;
+      always_ff @(posedge clk) begin
+        max_y_d <= max_y;
+      end
+      assign acc_y[gl] = red_max ? max_y_d : add_y;
       logic unused_v;
       assign unused_v = add_v ^ max_v;
     end
@@ -243,29 +248,34 @@ module tfa_vu #(
   always_ff @(posedge clk) begin
     sub_d[1]   <= sub;
     sub_d[2]   <= sub_d[1];
+    sub_d[3]   <= sub_d[2];
   end
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       acc_v_d[1] <= 1'b0;
       acc_v_d[2] <= 1'b0;
+      acc_v_d[3] <= 1'b0;
     end else begin
       acc_v_d[1] <= lane_out_v && is_reduce;
       acc_v_d[2] <= acc_v_d[1];
+      acc_v_d[3] <= acc_v_d[2];
     end
   end
 
   // Tree tail: one unit, levels of 16, 8, 4, 2 and 1 operations; pair i of
-  // a level reads T[2i], T[2i+1] and writes T[i]. A write lands two cycles
-  // after its read, always after every read of that entry in the level.
+  // a level reads T[2i], T[2i+1] and writes T[i]. A write lands three
+  // cycles after its read, always after every read of that entry in the
+  // level (pair i/2 reads it, in an earlier cycle).
   logic [2:0]  level;               // 0..4
   logic [4:0]  pair;                // issue index within the level
   logic [4:0]  level_ops;
   logic        tail_issue;
   logic [31:0] tail_add_y, tail_max_y, tail_y;
   logic        tail_add_v, tail_max_v;
-  logic [3:0]  tail_dst_d [1:2];
-  logic        tail_v_d [1:2];
+  logic [3:0]  tail_dst_d [1:3];
+  logic        tail_v_d [1:3];
+  logic [31:0] tail_max_y_d;
 
   assign level_ops  = 5'(16 >> level);
   assign tail_issue = (state == S_TREE) && (pair != level_ops) && (level <= 3'd4);
@@ -289,7 +299,7 @@ module tfa_vu #(
     .y         (tail_max_y)
   );
 
-  assign tail_y = red_max ? tail_max_y : tail_add_y;
+  assign tail_y = red_max ? tail_max_y_d : tail_add_y;
 
   // Unit valids are implied by tail_v_d; only lane 0 can flag a domain
   // error (scalar commands run there); cmd_len[2:0] is zero by the
@@ -300,15 +310,19 @@ module tfa_vu #(
   always_ff @(posedge clk) begin
     tail_dst_d[1] <= pair[3:0];
     tail_dst_d[2] <= tail_dst_d[1];
+    tail_dst_d[3] <= tail_dst_d[2];
+    tail_max_y_d  <= tail_max_y;     // aligned with the adder's third cycle
   end
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       tail_v_d[1] <= 1'b0;
       tail_v_d[2] <= 1'b0;
+      tail_v_d[3] <= 1'b0;
     end else begin
       tail_v_d[1] <= tail_issue;
       tail_v_d[2] <= tail_v_d[1];
+      tail_v_d[3] <= tail_v_d[2];
     end
   end
 
@@ -382,14 +396,14 @@ module tfa_vu #(
               end
             end
           end
-          if (acc_v_d[2]) begin
+          if (acc_v_d[3]) begin
             for (int l = 0; l < LANES; l++) begin
-              t[4*l + int'(sub_d[2])] <= acc_y[l];
+              t[4*l + int'(sub_d[3])] <= acc_y[l];
             end
           end
           // Complete when every row has come back (and, for a reduction,
           // its last accumulation has landed).
-          if (retired == rows_q && !acc_v_d[1] && !acc_v_d[2]) begin
+          if (retired == rows_q && !acc_v_d[1] && !acc_v_d[2] && !acc_v_d[3]) begin
             if (is_reduce) begin
               state <= S_TREE;
               level <= '0;
@@ -404,12 +418,12 @@ module tfa_vu #(
           if (tail_issue) begin
             pair <= pair + 5'd1;
           end
-          if (tail_v_d[2]) begin
-            t[{1'b0, tail_dst_d[2]}] <= tail_y;
+          if (tail_v_d[3]) begin
+            t[{1'b0, tail_dst_d[3]}] <= tail_y;
           end
           // A level is finished when all its operations have been issued
           // and have written back.
-          if (pair == level_ops && !tail_v_d[1] && !tail_v_d[2]) begin
+          if (pair == level_ops && !tail_v_d[1] && !tail_v_d[2] && !tail_v_d[3]) begin
             if (level == 3'd4) begin
               sreg[k_q] <= t[0];
               state <= S_DONE;

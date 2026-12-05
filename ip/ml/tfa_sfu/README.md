@@ -10,7 +10,7 @@ accelerator's specification.
 | **Top module** | `tfa_sfu` (sub-blocks `tfa_sfu_exp`, `tfa_sfu_recip`, `tfa_sfu_tables`) |
 | **Clock domains** | 1 (`clk`) |
 | **Reset** | `rst_n`, active low, async assert / sync release; valid pipeline only |
-| **Latency** | 11 cycles, every function |
+| **Latency** | 13 cycles, every function |
 | **Throughput** | one operation per cycle, any mix of functions |
 | **Timing** | 5 ns met on the portfolio's generic library (worst slack 1.38 ns) |
 | **Depends on** | `tfa_fp` |
@@ -56,23 +56,23 @@ by at most 0.020; that is the approximation's cost, not the unit's.
 | `in_valid` | in | 1 | This cycle's operand is an operation; never stalls |
 | `func` | in | 2 | Function, table above |
 | `x` | in | 32 | Operand |
-| `out_valid` | out | 1 | `in_valid` eleven cycles late |
+| `out_valid` | out | 1 | `in_valid` thirteen cycles late |
 | `y` | out | 32 | fp32 result |
 | `domain` | out | 1 | RSQRT of zero or a negative value |
 
 ## How it is built
 
 ```
-cycle   1-5          6-7        8-9            10-11
+cycle   1-6          7-9        10-11          12-13
         tfa_sfu_exp  tfa_fp_add tfa_sfu_recip  tfa_fp_mul
 EXP     ██████████   ─ ─ ─ ─ ─ waits ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
 RECIP   ─ ─ ─ operand waits ─ ─ ███████████    ─ waits ─
 GELU    ██████████   ██████████ ███████████    ██████████
 ```
 
-All four functions take eleven cycles, so a lane can mix them freely and
+All four functions take thirteen cycles, so a lane can mix them freely and
 results stay in order. RECIP and RSQRT share GELU's reciprocal stage rather
-than having one of their own: any operation reaches that stage exactly seven
+than having one of their own: any operation reaches that stage exactly nine
 cycles after it was issued, so two operations never meet there.
 
 The tables are generated: `scripts/gen_sfu_tables.py` writes both

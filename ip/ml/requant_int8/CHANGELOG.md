@@ -8,6 +8,14 @@ and this IP is versioned independently under
 
 ## [Unreleased]
 
+### Added
+
+- `SPLIT_ROUND` parameter: 1 registers the rounded value before the offset
+  and the clamp, four cycles instead of three. Stage 3 in one cycle measured
+  5.9 ns on the K26 (30 logic levels); tfa_gemm uses the split form.
+  The default keeps three cycles, which cnn_accel's credit accounting
+  depends on.
+
 ### Fixed
 
 - `scripts/requant_int8.sdc` takes the instance as a hierarchical name, uses only

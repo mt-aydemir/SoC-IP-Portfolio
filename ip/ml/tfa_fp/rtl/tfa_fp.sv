@@ -3,7 +3,7 @@
 // Category    : ml
 // Description : "tfa float" arithmetic of the tfm_accel vector unit: one
 //               opcode-selected unit over the adder, the multiplier and the
-//               conversion block, with a common two-cycle latency.
+//               conversion block, with a common three-cycle latency.
 //
 //   op  name   operation
 //   0   ADD    y = a + b                       fp32 + fp32 -> fp32
@@ -29,7 +29,9 @@
 //   in_valid, op, a, b       one operation per cycle, never stalls
 //   out_valid, y             result, LATENCY cycles later
 //
-// Latency     : 2 clock cycles for every operation, fully pipelined
+// Latency     : 3 clock cycles for every operation, fully pipelined: the
+//               adder's three, and one register after the two-cycle
+//               multiplier and converter
 // Throughput  : one operation per cycle
 // Reset       : only the valid pipeline is reset; the data path is not
 //
@@ -56,8 +58,10 @@ module tfa_fp (
 
   logic        add_v, mul_v, cvt_v;
   logic [31:0] add_y, mul_y, cvt_y;
-  logic [2:0]  op_d1, op_d2;
-  logic        v_d1;
+  logic [2:0]  op_d1, op_d2, op_d3;
+  logic        v_d1, v_d2;
+  logic [31:0] mul_y_d, cvt_y_d;
+  logic        mul_v_d, cvt_v_d;
 
   tfa_fp_add u_add (
     .clk       (clk),
@@ -97,42 +101,51 @@ module tfa_fp (
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       v_d1      <= 1'b0;
+      v_d2      <= 1'b0;
+      mul_v_d   <= 1'b0;
+      cvt_v_d   <= 1'b0;
       out_valid <= 1'b0;
     end else begin
       v_d1      <= in_valid;
-      out_valid <= v_d1;
+      v_d2      <= v_d1;
+      mul_v_d   <= mul_v;
+      cvt_v_d   <= cvt_v;
+      out_valid <= v_d2;
     end
   end
 
   always_ff @(posedge clk) begin
-    op_d1 <= op;
-    op_d2 <= op_d1;
+    op_d1   <= op;
+    op_d2   <= op_d1;
+    op_d3   <= op_d2;
+    mul_y_d <= mul_y;
+    cvt_y_d <= cvt_y;
   end
 
   always_comb begin
-    case (op_d2)
+    case (op_d3)
       OP_ADD:                    y = add_y;
-      OP_MUL:                    y = mul_y;
-      3'd2, 3'd3, 3'd4, 3'd5:    y = cvt_y;
+      OP_MUL:                    y = mul_y_d;
+      3'd2, 3'd3, 3'd4, 3'd5:    y = cvt_y_d;
       default:                   y = 32'd0;
     endcase
   end
 
-  // The unit valids are implied by out_valid and op_d2; they are kept as
+  // The unit valids are implied by out_valid and op_d3; they are kept as
   // outputs of the sub-blocks for the lanes, and observed here only by the
   // assertions below.
   logic unused_valids;
-  assign unused_valids = add_v ^ mul_v ^ cvt_v;
+  assign unused_valids = add_v ^ mul_v_d ^ cvt_v_d;
 
 `ifndef SYNTHESIS
   // Exactly the selected unit produces a result.
   always_ff @(posedge clk) begin
     if (rst_n && out_valid) begin
-      assert (add_v == (op_d2 == OP_ADD))
+      assert (add_v == (op_d3 == OP_ADD))
         else $error("tfa_fp: adder valid out of step");
-      assert (mul_v == (op_d2 == OP_MUL))
+      assert (mul_v_d == (op_d3 == OP_MUL))
         else $error("tfa_fp: multiplier valid out of step");
-      assert (cvt_v == (op_d2 >= 3'd2 && op_d2 <= 3'd5))
+      assert (cvt_v_d == (op_d3 >= 3'd2 && op_d3 <= 3'd5))
         else $error("tfa_fp: converter valid out of step");
     end
   end

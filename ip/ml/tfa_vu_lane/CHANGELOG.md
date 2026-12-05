@@ -11,6 +11,9 @@ and this IP is versioned independently under
 ### Added
 
 - First release: the per-element arithmetic of every tfm_accel vector and
-  scalar command as one 19-cycle chain of tfa_fp and tfa_sfu units.
+  scalar command as one 23-cycle chain of tfa_fp and tfa_sfu units. The
+  first cycle only registers the element and the opcode, which separates
+  the scratchpad's read port from the adder (an 8.4 ns path on the K26
+  without it).
 - Cocotb regression against the golden model through `tfaref`; an SV
   testbench with hand-computed answers.

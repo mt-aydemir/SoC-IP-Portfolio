@@ -16,7 +16,7 @@
 
 module tb_tfa_vu_lane;
 
-  localparam int unsigned LATENCY    = 19;
+  localparam int unsigned LATENCY    = 23;
   localparam time         CLK_PERIOD = 5ns;
 
   logic        clk = 1'b0;

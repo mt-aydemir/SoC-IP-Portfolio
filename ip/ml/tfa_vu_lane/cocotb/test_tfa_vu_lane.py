@@ -24,7 +24,7 @@ import tfaref
 from socip import ClockDomain, RandomStream, assert_eq, describe, sample
 
 CLK_PERIOD_NS = 5.0
-LATENCY = 19
+LATENCY = 23
 
 OPS = ["ADD", "SUB", "MUL", "ADDS", "MULS", "EXP", "GELU", "PASS", "SSQ",
        "QUANT", "DEQ", "SADD", "SMUL", "SRECIP", "SRSQRT"]

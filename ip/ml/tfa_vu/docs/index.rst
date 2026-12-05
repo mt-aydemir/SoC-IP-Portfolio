@@ -12,7 +12,7 @@ Functional description
 ======================
 
 Element-wise commands read one row of each source per cycle and write the
-result row nineteen lane cycles later; in-place operation is safe because a
+result row twenty-three lane cycles later; in-place operation is safe because a
 row is always read before it is overwritten.
 
 Reductions feed each lane's results into its own accumulator unit with four

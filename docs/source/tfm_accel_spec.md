@@ -46,7 +46,7 @@ Constraints: `ARRAY_N ∈ {8, 16}`; `LANES = 8`; `ARRAY_N % LANES == 0`. The
 AXI4 master data width is 128 bits = one int8 scratchpad row at `ARRAY_N=16`
 = one VSPM row (8 × bf16).
 
-At 200 MHz on KR260 the default build peaks at 256 MAC/cycle = 102 GOPS int8
+At 200 MHz the default build peaks at 256 MAC/cycle = 102 GOPS int8
 and 1.6 G bf16 element-ops/s.
 
 ## 3. Block diagram
@@ -371,7 +371,7 @@ transformer.
 
 ## 8. Timing targets
 
-* 200 MHz on KR260 (K26, `xck26-sfvc784-2LV-c`), 250 MHz stretch.
+* 200 MHz for the default build on a mid-range FPGA, 250 MHz stretch.
 * In the portfolio flow (generic library, OpenSTA): 5 ns for the default
   build, with logic-depth exceptions recorded per sub-block as the repository
   already does.
@@ -436,8 +436,9 @@ the stated bounds.
 `sw/tfm_accel/`: the model, a driver (`tfa_*` command builders, ring
 management, cache maintenance hooks), the transformer lowering of §7.6, and a
 host self-test that runs a small encoder layer on the model against a float
-reference. Bare-metal A53 first (as `cnn_accel`), then a Linux UIO driver on
-KR260.
+reference. The driver is platform-independent: register access, cache
+maintenance and interrupt waiting are callbacks the integrator supplies, and
+the host test supplies them with the golden model as the device.
 
 ## 12. Reserved for later versions
 
@@ -455,15 +456,23 @@ controller and eight lanes as `ip/ml/tfa_vu`.
 
 `tfa_vu_lane` is one element's arithmetic for every command of §7.5, as a
 fixed chain of the tfa float units, each bypassed by a delay of equal length
-when unused, so every operation takes **19 cycles**:
+when unused, so every operation takes **23 cycles**:
 
 | Stage | Unit | Cycles | Used by |
 |---|---|---|---|
-| A | `tfa_fp_add` | 1–2 | VADD VSUB VADDS VEXP (a − sK) VSSQR (a − sJ) SADD |
-| B | `tfa_fp_cvt` | 3–4 | VSSQR (narrow t), VDEQ (int → fp), SMUL (narrow sM) |
-| C | `tfa_sfu` | 5–15 | VEXP VGELU SRECIP SRSQRT |
-| D | `tfa_fp_mul` | 16–17 | VMUL VMULS VSSQR VQUANT VDEQ SMUL |
-| E | `tfa_fp_cvt` | 18–19 | narrow to bf16, or quantise to int8 |
+| 0 | registers | 1 | every operation: the element and the opcode |
+| A | `tfa_fp_add` | 2–4 | VADD VSUB VADDS VEXP (a − sK) VSSQR (a − sJ) SADD |
+| B | `tfa_fp_cvt` | 5–6 | VSSQR (narrow t), VDEQ (int → fp), SMUL (narrow sM) |
+| C | `tfa_sfu` | 7–19 | VEXP VGELU SRECIP SRSQRT |
+| D | `tfa_fp_mul` | 20–21 | VMUL VMULS VSSQR VQUANT VDEQ SMUL |
+| E | `tfa_fp_cvt` | 22–23 | narrow to bf16, or quantise to int8 |
+
+Stage 0 separates the scratchpad's read port from the adder: in an FPGA
+implementation (a K26 part) the memory's clock-to-out, the operand selection
+and the adder's first stage were one 8.4 ns path. The adder itself has
+three stages (swap; align and add; normalise and round) for the same reason,
+and the SFU's exponential an extra stage before its multiplier, which makes
+the SFU 13 cycles.
 
 The opcode, the scalar operands and the zero point are command-static: the
 controller holds them until the command has drained, so they are not carried
@@ -484,7 +493,7 @@ Ports:
   `DOMAIN` flag.
 
 **Element-wise commands** read one row of `a` (and `b`) per cycle, feed the
-eight lanes, and write row `d + r` nineteen cycles after reading row `a + r`.
+eight lanes, and write row `d + r` twenty-three cycles after reading row `a + r`.
 In-place operation (`d = a`) is safe: a row is always read before the cycle
 in which it is overwritten, and later reads go to later rows. The next
 command starts once the last write has happened.
@@ -493,10 +502,10 @@ command starts once the last write has happened.
 feed each lane's output into its own reduction unit — a `tfa_fp_add`, or a
 `tfa_fp_cvt` in MAX mode — with four sub-accumulators. Row `r` goes to
 sub-accumulator `r mod 4`, which is therefore used once every four cycles,
-more than the unit's two-cycle latency: the row stream never stalls. After
+more than the unit's three-cycle latency: the row stream never stalls. After
 the last row a small sequence runs the tree of §6.1 on the same units: per
 lane `(s0 + s1) + (s2 + s3)`, then across lanes `((p0 + p1) + (p2 + p3)) +
-((p4 + p5) + (p6 + p7))` — six dependent steps of three cycles each.
+((p4 + p5) + (p6 + p7))` — six dependent steps of four cycles each.
 
 **Scalar commands** run on lane 0 with `sK`/`sJ` driven from the register
 file; `SMOV` writes the register directly.

@@ -13,18 +13,18 @@
 //
 // GELU is a chain through the other units:
 //
-//   g = 2^(-1.702 log2(e) x)    tfa_sfu_exp, GELU constant    cycles 1-5
-//   d = 1 + g                    tfa_fp_add                    cycles 6-7
-//   r = RECIP(d)                 tfa_sfu_recip                 cycles 8-9
-//   y = r * x                    tfa_fp_mul (fp32 x bf16)      cycles 10-11
+//   g = 2^(-1.702 log2(e) x)    tfa_sfu_exp, GELU constant    cycles 1-6
+//   d = 1 + g                    tfa_fp_add                    cycles 7-9
+//   r = RECIP(d)                 tfa_sfu_recip                 cycles 10-11
+//   y = r * x                    tfa_fp_mul (fp32 x bf16)      cycles 12-13
 //
-// Every function has the same latency, LATENCY = 11, so a lane can issue any
+// Every function has the same latency, LATENCY = 13, so a lane can issue any
 // mix of functions back to back and results come out in order. RECIP and
 // RSQRT do not get a reciprocal unit of their own: an operation issued in
-// cycle t reaches the reciprocal stage in cycle t + 7 whatever its function,
+// cycle t reaches the reciprocal stage in cycle t + 9 whatever its function,
 // so at most one operation is ever in that stage and GELU and RECIP/RSQRT
-// share it. Their operand waits seven cycles for its slot; an EXP result
-// waits six cycles for the output.
+// share it. Their operand waits nine cycles for its slot; an EXP result
+// waits seven cycles for the output.
 //
 // Interfaces
 //   clk / rst_n              single clock, active-low asynchronous reset
@@ -32,7 +32,7 @@
 //   out_valid, y, domain     result, LATENCY cycles later; domain is set only
 //                            by an RSQRT of zero or a negative value
 //
-// Latency     : 11 clock cycles for every function, fully pipelined
+// Latency     : 13 clock cycles for every function, fully pipelined
 // Throughput  : one operation per cycle
 // Reset       : only the valid pipeline is reset; the data path is not
 //
@@ -54,7 +54,7 @@ module tfa_sfu (
     output logic        domain
 );
 
-  localparam int unsigned LATENCY = 11;
+  localparam int unsigned LATENCY = 13;
 
   localparam logic [1:0] F_EXP   = 2'd0;
   localparam logic [1:0] F_RSQRT = 2'd2;
@@ -67,7 +67,7 @@ module tfa_sfu (
   // cycle itself is the ports.
   logic [LATENCY:1] v;
   logic [1:0]       f_d [1:LATENCY];
-  logic [31:0]      x_d [1:9];    // operand, up to the multiplier stage
+  logic [31:0]      x_d [1:11];   // operand, up to the multiplier stage
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -83,7 +83,7 @@ module tfa_sfu (
     for (int k = 2; k <= LATENCY; k++) begin
       f_d[k] <= f_d[k-1];
     end
-    for (int k = 2; k <= 9; k++) begin
+    for (int k = 2; k <= 11; k++) begin
       x_d[k] <= x_d[k-1];
     end
   end
@@ -91,7 +91,7 @@ module tfa_sfu (
   assign out_valid = v[LATENCY];
 
   //---------------------------------------------------------------------------
-  // Cycles 1-5: the exponential (EXP, and the first step of GELU)
+  // Cycles 1-6: the exponential (EXP, and the first step of GELU)
   //---------------------------------------------------------------------------
   logic        exp_v;
   logic [31:0] exp_y;
@@ -108,7 +108,7 @@ module tfa_sfu (
   );
 
   //---------------------------------------------------------------------------
-  // Cycles 6-7: d = 1 + g
+  // Cycles 7-9: d = 1 + g
   //---------------------------------------------------------------------------
   logic        add_v;
   logic [31:0] add_y;
@@ -116,7 +116,7 @@ module tfa_sfu (
   tfa_fp_add u_add (
     .clk       (clk),
     .rst_n     (rst_n),
-    .in_valid  (exp_v && f_d[5] == F_GELU),
+    .in_valid  (exp_v && f_d[6] == F_GELU),
     .a         (32'h3F80_0000),
     .b         (exp_y),
     .out_valid (add_v),
@@ -124,26 +124,26 @@ module tfa_sfu (
   );
 
   //---------------------------------------------------------------------------
-  // Cycles 8-9: the reciprocal stage, shared by GELU, RECIP and RSQRT
+  // Cycles 10-11: the reciprocal stage, shared by GELU, RECIP and RSQRT
   //---------------------------------------------------------------------------
   logic        rcp_in_v, rcp_v, rcp_domain;
   logic [31:0] rcp_y;
 
-  assign rcp_in_v = v[7] && f_d[7] != F_EXP;
+  assign rcp_in_v = v[9] && f_d[9] != F_EXP;
 
   tfa_sfu_recip u_recip (
     .clk       (clk),
     .rst_n     (rst_n),
     .in_valid  (rcp_in_v),
-    .x         ((f_d[7] == F_GELU) ? add_y : x_d[7]),
-    .rsqrt     (f_d[7] == F_RSQRT),
+    .x         ((f_d[9] == F_GELU) ? add_y : x_d[9]),
+    .rsqrt     (f_d[9] == F_RSQRT),
     .out_valid (rcp_v),
     .y         (rcp_y),
     .domain    (rcp_domain)
   );
 
   //---------------------------------------------------------------------------
-  // Cycles 10-11: y = r * x for GELU; the other results wait alongside
+  // Cycles 12-13: y = r * x for GELU; the other results wait alongside
   //---------------------------------------------------------------------------
   logic        mul_v;
   logic [31:0] mul_y;
@@ -151,30 +151,30 @@ module tfa_sfu (
   tfa_fp_mul u_mul (
     .clk       (clk),
     .rst_n     (rst_n),
-    .in_valid  (rcp_v && f_d[9] == F_GELU),
+    .in_valid  (rcp_v && f_d[11] == F_GELU),
     .a         (rcp_y),
-    .b         (x_d[9][31:16]),
+    .b         (x_d[11][31:16]),
     .out_valid (mul_v),
     .y         (mul_y)
   );
 
-  logic [31:0] exp_hold [6];      // EXP result, cycles 6..11
-  logic [31:0] rcp_hold [2];      // RECIP / RSQRT result, cycles 10..11
+  logic [31:0] exp_hold [7];      // EXP result, cycles 7..13
+  logic [31:0] rcp_hold [2];      // RECIP / RSQRT result, cycles 12..13
   logic [1:0]  dom_hold;
 
   always_ff @(posedge clk) begin
     exp_hold[0] <= exp_y;
-    for (int k = 1; k < 6; k++) begin
+    for (int k = 1; k < 7; k++) begin
       exp_hold[k] <= exp_hold[k-1];
     end
     rcp_hold[0] <= rcp_y;
     rcp_hold[1] <= rcp_hold[0];
-    dom_hold    <= {dom_hold[0], rcp_domain && f_d[9] == F_RSQRT};
+    dom_hold    <= {dom_hold[0], rcp_domain && f_d[11] == F_RSQRT};
   end
 
   always_comb begin
     case (f_d[LATENCY])
-      F_EXP:   y = exp_hold[5];
+      F_EXP:   y = exp_hold[6];
       F_GELU:  y = mul_y;
       default: y = rcp_hold[1];
     endcase
@@ -189,11 +189,11 @@ module tfa_sfu (
 `ifndef SYNTHESIS
   always_ff @(posedge clk) begin
     if (rst_n) begin
-      assert (exp_v == (v[5] && (f_d[5] == F_EXP || f_d[5] == F_GELU)))
+      assert (exp_v == (v[6] && (f_d[6] == F_EXP || f_d[6] == F_GELU)))
         else $error("tfa_sfu: exponential valid out of step");
-      assert (rcp_v == (v[9] && f_d[9] != F_EXP))
+      assert (rcp_v == (v[11] && f_d[11] != F_EXP))
         else $error("tfa_sfu: reciprocal valid out of step");
-      assert (mul_v == (v[11] && f_d[11] == F_GELU))
+      assert (mul_v == (v[13] && f_d[13] == F_GELU))
         else $error("tfa_sfu: multiplier valid out of step");
     end
   end

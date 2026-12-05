@@ -9,7 +9,7 @@ chain of `tfa_fp` and `tfa_sfu` units.
 | **Category** | `ml` |
 | **Top module** | `tfa_vu_lane` |
 | **Clock domains** | 1 (`clk`) |
-| **Latency** | 19 cycles, every operation |
+| **Latency** | 23 cycles, every operation |
 | **Throughput** | one element per cycle |
 | **Timing** | 5 ns met on the generic library (worst slack 0.45 ns), 22 160 cells |
 | **Depends on** | `tfa_sfu`, `tfa_fp` |

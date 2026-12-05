@@ -6,7 +6,7 @@ and the driver will run on the board - so a pass here means the RTL and the
 specification agree bit for bit. Every check is an equality.
 
 Coverage
-    directed   reset state, the two-cycle latency, and the special-case rules
+    directed   reset state, the three-cycle latency, and the special-case rules
                of spec section 6: -0 + -0, exact cancellation, Inf and NaN
                inputs, subnormal inputs and results, overflow, ties in every
                rounding (F2BF, I2F, F2I8), INT32_MIN, max(-0, +0), the
@@ -30,7 +30,7 @@ import tfaref
 from socip import ClockDomain, RandomStream, assert_eq, describe, sample
 
 CLK_PERIOD_NS = 5.0
-LATENCY = 2
+LATENCY = 3
 
 OP_ADD, OP_MUL, OP_F2BF, OP_I2F, OP_F2I8, OP_MAX = range(6)
 OP_NAMES = ["ADD", "MUL", "F2BF", "I2F", "F2I8", "MAX", "RSV6", "RSV7"]

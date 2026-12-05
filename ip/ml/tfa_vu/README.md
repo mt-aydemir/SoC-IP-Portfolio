@@ -17,8 +17,8 @@ that runs the vector and scalar commands of the accelerator's specification
 ## What it does
 
 * **Element-wise** (VADD … VGELU, VQUANT, VDEQ): row `a + r` (and `b + r`)
-  is read in cycle `r`; its result is written to row `d + r` nineteen lane
-  cycles later. `d = a` is safe, because a row is always read before the
+  is read in cycle `r`; its result is written to row `d + r` twenty-three
+  lane cycles later. `d = a` is safe, because a row is always read before the
   cycle in which it is overwritten.
 * **Reductions** (VMAXR, VSUMR, VSSQR): each lane's results go to its own
   accumulator unit, row `r` into sub-accumulator `r mod 4`, so the stream

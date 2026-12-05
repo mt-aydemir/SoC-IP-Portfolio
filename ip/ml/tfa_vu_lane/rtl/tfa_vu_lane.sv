@@ -6,15 +6,21 @@
 //               section 7.5), as one fixed chain of tfa float units.
 //
 //   stage   unit          cycles   used by
-//   A       tfa_fp_add    1-2      ADD SUB ADDS EXP SSQ SADD
-//   B       tfa_fp_cvt    3-4      SSQ (narrow t), DEQ (int -> fp), SMUL (narrow sM)
-//   C       tfa_sfu       5-15     EXP GELU SRECIP SRSQRT
-//   D       tfa_fp_mul    16-17    MUL MULS SSQ QUANT DEQ SMUL
-//   E       tfa_fp_cvt    18-19    narrow to bf16, or quantise to int8
+//   0       registers     1        every operation: the element and the op
+//   A       tfa_fp_add    2-4      ADD SUB ADDS EXP SSQ SADD
+//   B       tfa_fp_cvt    5-6      SSQ (narrow t), DEQ (int -> fp), SMUL (narrow sM)
+//   C       tfa_sfu       7-19     EXP GELU SRECIP SRSQRT
+//   D       tfa_fp_mul    20-21    MUL MULS SSQ QUANT DEQ SMUL
+//   E       tfa_fp_cvt    22-23    narrow to bf16, or quantise to int8
 //
 // A stage an operation does not use passes its value through a delay of the
-// same length, so every operation takes LATENCY = 19 cycles and results come
+// same length, so every operation takes LATENCY = 23 cycles and results come
 // out in order.
+//
+// Stage 0 only registers. The elements arrive straight from the scratchpad
+// memory's read port and the op from the vector unit's command register;
+// without it, the memory's clock-to-out, the operand selection and the
+// adder's first stage made one 8.4 ns path on the K26 (23 logic levels).
 //
 //   op  name    y (per element)                         E
 //   0   ADD     a + b                                   bf16
@@ -44,7 +50,7 @@
 //   in_valid, a, b, a8       one element per cycle, never stalls
 //   out_valid, y, domain     result, LATENCY cycles later
 //
-// Latency     : 19 clock cycles for every operation, fully pipelined
+// Latency     : 23 clock cycles for every operation, fully pipelined
 // Throughput  : one element per cycle
 // Reset       : only the valid pipeline is reset; the data path is not
 //
@@ -72,7 +78,7 @@ module tfa_vu_lane (
     output logic        domain
 );
 
-  localparam int unsigned LATENCY = 19;
+  localparam int unsigned LATENCY = 23;
 
   localparam logic [3:0] L_ADD = 4'd0, L_SUB = 4'd1, L_MUL = 4'd2, L_ADDS = 4'd3,
                          L_MULS = 4'd4, L_EXP = 4'd5, L_GELU = 4'd6,
@@ -81,26 +87,56 @@ module tfa_vu_lane (
                          L_SRSQRT = 4'd14;
 
   //---------------------------------------------------------------------------
+  // Stage 0 (cycle 1): the element and the op, registered. The op is static
+  // while elements are in flight, so its copy is current by the time the
+  // first element leaves this stage.
+  //---------------------------------------------------------------------------
+  logic [3:0]  op_r;
+  logic [15:0] a_r, b_r;
+  logic [7:0]  a8_r;
+
+  always_ff @(posedge clk) begin
+    op_r <= op;
+    a_r  <= a;
+    b_r  <= b;
+    a8_r <= a8;
+  end
+
+  //---------------------------------------------------------------------------
   // Decode (static for the command)
   //---------------------------------------------------------------------------
   logic use_a, use_b, use_c, use_d, use_e, scalar_op;
   logic [1:0] sfu_func;
+  logic use_a_c, use_b_c, use_c_c, use_d_c, use_e_c, scalar_op_c;
+  logic [1:0] sfu_func_c;
 
   always_comb begin
-    scalar_op = (op >= L_SADD);
-    use_a = (op == L_ADD) || (op == L_SUB) || (op == L_ADDS) || (op == L_EXP)
+    scalar_op_c = (op >= L_SADD);
+    use_a_c = (op == L_ADD) || (op == L_SUB) || (op == L_ADDS) || (op == L_EXP)
             || (op == L_SSQ) || (op == L_SADD);
-    use_b = (op == L_SSQ) || (op == L_DEQ) || (op == L_SMUL);
-    use_c = (op == L_EXP) || (op == L_GELU) || (op == L_SRECIP) || (op == L_SRSQRT);
-    use_d = (op == L_MUL) || (op == L_MULS) || (op == L_SSQ) || (op == L_QUANT)
+    use_b_c = (op == L_SSQ) || (op == L_DEQ) || (op == L_SMUL);
+    use_c_c = (op == L_EXP) || (op == L_GELU) || (op == L_SRECIP) || (op == L_SRSQRT);
+    use_d_c = (op == L_MUL) || (op == L_MULS) || (op == L_SSQ) || (op == L_QUANT)
             || (op == L_DEQ) || (op == L_SMUL);
-    use_e = (op <= L_GELU) || (op == L_QUANT) || (op == L_DEQ);
+    use_e_c = (op <= L_GELU) || (op == L_QUANT) || (op == L_DEQ);
     case (op)
-      L_EXP:    sfu_func = 2'd0;
-      L_SRECIP: sfu_func = 2'd1;
-      L_SRSQRT: sfu_func = 2'd2;
-      default:  sfu_func = 2'd3;   // GELU
+      L_EXP:    sfu_func_c = 2'd0;
+      L_SRECIP: sfu_func_c = 2'd1;
+      L_SRSQRT: sfu_func_c = 2'd2;
+      default:  sfu_func_c = 2'd3;   // GELU
     endcase
+  end
+
+  // Registered alongside op_r, from the same op: the decode costs no logic
+  // levels in the stages that use it.
+  always_ff @(posedge clk) begin
+    scalar_op <= scalar_op_c;
+    use_a     <= use_a_c;
+    use_b     <= use_b_c;
+    use_c     <= use_c_c;
+    use_d     <= use_d_c;
+    use_e     <= use_e_c;
+    sfu_func  <= sfu_func_c;
   end
 
   //---------------------------------------------------------------------------
@@ -118,19 +154,19 @@ module tfa_vu_lane (
   assign out_valid = v[LATENCY];
 
   //---------------------------------------------------------------------------
-  // Stage A (cycles 1-2): adder
+  // Stage A (cycles 2-4): adder
   //---------------------------------------------------------------------------
   logic [31:0] r0, qa, a_y;
-  logic [31:0] r0_d [1:2];
-  logic [7:0]  a8_d [1:2];
-  logic [15:0] b_d  [1:15];
+  logic [31:0] r0_d [1:3];
+  logic [7:0]  a8_d [1:3];
+  logic [15:0] b_d  [1:18];
   logic        a_v;
 
   always_comb begin
-    r0 = scalar_op ? sk : {a, 16'h0};
-    case (op)
-      L_ADD:   qa = {b, 16'h0};
-      L_SUB:   qa = {~b[15], b[14:0], 16'h0};
+    r0 = scalar_op ? sk : {a_r, 16'h0};
+    case (op_r)
+      L_ADD:   qa = {b_r, 16'h0};
+      L_SUB:   qa = {~b_r[15], b_r[14:0], 16'h0};
       L_ADDS:  qa = sk;
       L_EXP:   qa = {~sk[31], sk[30:0]};
       L_SSQ:   qa = {~sj[31], sj[30:0]};
@@ -140,7 +176,7 @@ module tfa_vu_lane (
 
   tfa_fp_add u_add (
     .clk (clk), .rst_n (rst_n),
-    .in_valid  (in_valid && use_a),
+    .in_valid  (v[1] && use_a),
     .a         (r0),
     .b         (qa),
     .out_valid (a_v),
@@ -150,19 +186,21 @@ module tfa_vu_lane (
   always_ff @(posedge clk) begin
     r0_d[1] <= r0;
     r0_d[2] <= r0_d[1];
-    a8_d[1] <= a8;
+    r0_d[3] <= r0_d[2];
+    a8_d[1] <= a8_r;
     a8_d[2] <= a8_d[1];
-    b_d[1]  <= b;
-    for (int k = 2; k <= 15; k++) begin
+    a8_d[3] <= a8_d[2];
+    b_d[1]  <= b_r;
+    for (int k = 2; k <= 18; k++) begin
       b_d[k] <= b_d[k-1];
     end
   end
 
   logic [31:0] r1;
-  assign r1 = use_a ? a_y : r0_d[2];
+  assign r1 = use_a ? a_y : r0_d[3];
 
   //---------------------------------------------------------------------------
-  // Stage B (cycles 3-4): conversion
+  // Stage B (cycles 5-6): conversion
   //---------------------------------------------------------------------------
   logic [31:0] b_in, b_y;
   logic [1:0]  b_op;
@@ -171,8 +209,8 @@ module tfa_vu_lane (
   logic signed [8:0] deq;
 
   always_comb begin
-    deq = $signed({a8_d[2][7], a8_d[2]}) - $signed({zp[7], zp});
-    case (op)
+    deq = $signed({a8_d[3][7], a8_d[3]}) - $signed({zp[7], zp});
+    case (op_r)
       L_DEQ:   begin b_op = 2'd1; b_in = 32'($signed(deq)); end   // I2F
       L_SMUL:  begin b_op = 2'd0; b_in = sj; end                  // F2BF
       default: begin b_op = 2'd0; b_in = r1; end                  // F2BF (SSQ)
@@ -181,7 +219,7 @@ module tfa_vu_lane (
 
   tfa_fp_cvt u_cvt_b (
     .clk (clk), .rst_n (rst_n),
-    .in_valid  (v[2] && use_b),
+    .in_valid  (v[4] && use_b),
     .op        (b_op),
     .a         (b_in),
     .b         (32'd0),
@@ -198,15 +236,15 @@ module tfa_vu_lane (
   assign r2 = use_b ? b_y : r1_d[2];
 
   //---------------------------------------------------------------------------
-  // Stage C (cycles 5-15): special functions
+  // Stage C (cycles 7-19): special functions
   //---------------------------------------------------------------------------
   logic [31:0] c_y;
   logic        c_v, c_dom;
-  logic [31:0] r2_d [1:11];
+  logic [31:0] r2_d [1:13];
 
   tfa_sfu u_sfu (
     .clk (clk), .rst_n (rst_n),
-    .in_valid  (v[4] && use_c),
+    .in_valid  (v[6] && use_c),
     .func      (sfu_func),
     .x         (r2),
     .out_valid (c_v),
@@ -216,16 +254,16 @@ module tfa_vu_lane (
 
   always_ff @(posedge clk) begin
     r2_d[1] <= r2;
-    for (int k = 2; k <= 11; k++) begin
+    for (int k = 2; k <= 13; k++) begin
       r2_d[k] <= r2_d[k-1];
     end
   end
 
   logic [31:0] r3;
-  assign r3 = use_c ? c_y : r2_d[11];
+  assign r3 = use_c ? c_y : r2_d[13];
 
   //---------------------------------------------------------------------------
-  // Stage D (cycles 16-17): multiplier
+  // Stage D (cycles 20-21): multiplier
   //---------------------------------------------------------------------------
   logic [31:0] d_p, d_y;
   logic [15:0] d_q;
@@ -234,8 +272,8 @@ module tfa_vu_lane (
   logic        d_v;
 
   always_comb begin
-    case (op)
-      L_MUL:   begin d_p = r3; d_q = b_d[15]; end
+    case (op_r)
+      L_MUL:   begin d_p = r3; d_q = b_d[18]; end
       L_SSQ:   begin d_p = r3; d_q = r3[31:16]; end
       default: begin d_p = sk; d_q = r3[31:16]; end   // MULS QUANT DEQ SMUL
     endcase
@@ -243,7 +281,7 @@ module tfa_vu_lane (
 
   tfa_fp_mul u_mul (
     .clk (clk), .rst_n (rst_n),
-    .in_valid  (v[15] && use_d),
+    .in_valid  (v[19] && use_d),
     .a         (d_p),
     .b         (d_q),
     .out_valid (d_v),
@@ -253,14 +291,14 @@ module tfa_vu_lane (
   always_ff @(posedge clk) begin
     r3_d[1] <= r3;
     r3_d[2] <= r3_d[1];
-    dom_d   <= {dom_d[0], c_dom && op == L_SRSQRT};
+    dom_d   <= {dom_d[0], c_dom && op_r == L_SRSQRT};
   end
 
   logic [31:0] r4;
   assign r4 = use_d ? d_y : r3_d[2];
 
   //---------------------------------------------------------------------------
-  // Stage E (cycles 18-19): narrow to bf16, or quantise
+  // Stage E (cycles 22-23): narrow to bf16, or quantise
   //---------------------------------------------------------------------------
   logic [31:0] e_y;
   logic [31:0] r4_d [1:2];
@@ -269,8 +307,8 @@ module tfa_vu_lane (
 
   tfa_fp_cvt u_cvt_e (
     .clk (clk), .rst_n (rst_n),
-    .in_valid  (v[17] && use_e),
-    .op        ((op == L_QUANT) ? 2'd2 : 2'd0),
+    .in_valid  (v[21] && use_e),
+    .op        ((op_r == L_QUANT) ? 2'd2 : 2'd0),
     .a         (r4),
     .b         ({24'd0, zp}),
     .out_valid (e_v),

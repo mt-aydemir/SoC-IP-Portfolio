@@ -188,7 +188,8 @@ module tfa_gemm #(
         hi        = prm[gc][95:88];
       end
 
-      requant_int8 #(.ACC_WIDTH(32), .MULT_WIDTH(24), .SHIFT_WIDTH(6), .OUT_WIDTH(8))
+      requant_int8 #(.ACC_WIDTH(32), .MULT_WIDTH(24), .SHIFT_WIDTH(6), .OUT_WIDTH(8),
+                     .SPLIT_ROUND(1))
       u_rq (
         .clk            (clk),
         .rst_n          (rst_n),

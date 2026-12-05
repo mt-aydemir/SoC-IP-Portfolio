@@ -258,6 +258,8 @@ def random_command(rng: RandomStream) -> bytes:
     pick = rng.between(0, 3)
     if pick == 0:
         d = a                                         # in place
+        while b != d and abs(b - d) < rows:           # b must not half-overlap d
+            b = rng.between(0, VROWS - rows)
     else:
         d = rng.between(0, VROWS - rows)
         while (d != a and abs(d - a) < rows) or (d != b and abs(d - b) < rows):

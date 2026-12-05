@@ -16,11 +16,11 @@
 //            reciprocal square root of 4^k is exactly 2^-k
 //   GELU     the sign is the operand's and |GELU(x)| <= |x|, since the
 //            sigmoid factor is a reciprocal of 1 + g with g >= 0
-//   TIMING   out_valid is in_valid LATENCY = 11 cycles late, and domain is
+//   TIMING   out_valid is in_valid LATENCY = 13 cycles late, and domain is
 //            never set by EXP, RECIP or GELU
 //
 // The block is a feed-forward pipeline; k-induction closes at a depth just
-// past its latency, with the wrapper's own eleven-cycle copy of the
+// past its latency, with the wrapper's own thirteen-cycle copy of the
 // operation as the reference.
 //
 // Covers: an EXP at the bottom of its clamp, a RECIP that flushes to zero, a
@@ -39,7 +39,7 @@ module tfa_sfu_formal (
     input wire [31:0] x
 );
 
-  localparam int unsigned LATENCY = 11;
+  localparam int unsigned LATENCY = 13;
 
   logic        out_valid, domain;
   logic [31:0] y;

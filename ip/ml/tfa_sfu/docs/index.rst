@@ -54,9 +54,9 @@ multiplier.
 Pipeline
 ========
 
-Every function takes eleven cycles, so a lane can issue any mix of them back
+Every function takes thirteen cycles, so a lane can issue any mix of them back
 to back and the results come out in order. RECIP and RSQRT share GELU's
-reciprocal stage: any operation reaches it exactly seven cycles after issue,
+reciprocal stage: any operation reaches it exactly nine cycles after issue,
 so two operations never meet there, and a second table and reciprocal unit
 are saved.
 

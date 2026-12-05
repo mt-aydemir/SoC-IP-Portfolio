@@ -10,7 +10,7 @@ fp32 x bf16 multiply and the conversions between fp32, bf16 and integers.
 Functional description
 ======================
 
-One opcode-selected unit with a two-cycle latency for every operation:
+One opcode-selected unit with a three-cycle latency for every operation:
 
 ===  ========  =============================================================
 op   name      result

@@ -24,7 +24,7 @@
 
 module tb_tfa_sfu;
 
-  localparam int unsigned LATENCY    = 11;
+  localparam int unsigned LATENCY    = 13;
   localparam time         CLK_PERIOD = 5ns;
   localparam int unsigned NUM_RANDOM = 40000;
 

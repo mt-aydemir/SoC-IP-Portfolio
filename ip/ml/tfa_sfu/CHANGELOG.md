@@ -11,7 +11,7 @@ and this IP is versioned independently under
 ### Added
 
 - First release: EXP, RECIP, RSQRT and GELU of the tfm_accel specification,
-  bit-exact to its fixed-point definitions, eleven-cycle latency for every
+  bit-exact to its fixed-point definitions, thirteen-cycle latency for every
   function, one operation per cycle in any mix.
 - Table generator `scripts/gen_sfu_tables.py`, the single source of the RTL
   lookup module and the golden model's header.

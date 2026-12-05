@@ -10,7 +10,7 @@ under the "tfa float" rules of the accelerator's specification.
 | **Top module** | `tfa_fp` (sub-blocks `tfa_fp_add`, `tfa_fp_mul`, `tfa_fp_cvt`, `tfa_fp_round`) |
 | **Clock domains** | 1 (`clk`) |
 | **Reset** | `rst_n`, active low, async assert / sync release; valid pipeline only |
-| **Latency** | 2 cycles, every operation |
+| **Latency** | 3 cycles, every operation |
 | **Throughput** | one operation per cycle |
 | **Timing** | 5 ns met on the portfolio's generic library (worst slack 0.68 ns) |
 | **Depends on** | — |
@@ -52,7 +52,7 @@ multiplier, against 24 × 24 for a full fp32 multiply.
 | `in_valid` | in | 1 | This cycle's operands are an operation; never stalls |
 | `op` | in | 3 | Operation, table above |
 | `a`, `b` | in | 32 | Operands |
-| `out_valid` | out | 1 | `in_valid` two cycles late |
+| `out_valid` | out | 1 | `in_valid` three cycles late |
 | `y` | out | 32 | Result |
 
 The vector-unit lanes instantiate the sub-blocks directly, because a lane
