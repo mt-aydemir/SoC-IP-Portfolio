@@ -60,30 +60,29 @@ module tb_tfa_csr;
 
   task automatic wr(input logic [11:0] a, input logic [31:0] d);
     @(negedge clk);
-    reg_valid = 1'b1; reg_write = 1'b1; reg_addr = a; reg_wdata = d;
+    reg_valid <= 1'b1; reg_write <= 1'b1; reg_addr <= a; reg_wdata <= d;
     @(negedge clk);
-    reg_valid = 1'b0; reg_write = 1'b0;
+    reg_valid <= 1'b0; reg_write <= 1'b0;
   endtask
 
   task automatic rd(input logic [11:0] a, output logic [31:0] d);
     @(negedge clk);
-    reg_valid = 1'b1; reg_write = 1'b0; reg_addr = a;
+    reg_valid <= 1'b1; reg_write <= 1'b0; reg_addr <= a;
     #1 d = reg_rdata;
     @(negedge clk);
-    reg_valid = 1'b0;
+    reg_valid <= 1'b0;
   endtask
 
   logic [31:0] v;
-  logic        saw_resume, saw_bell;
+  logic        saw_resume = 1'b0, saw_bell = 1'b0;   // written only below
 
-  always @(posedge clk) begin
-    if (resume) saw_resume <= 1'b1;
-    if (doorbell) saw_bell <= 1'b1;
-  end
+  // The pulses are caught on their own rising edge, and each flag has this
+  // one writer: Verilator 5.020 --timing without --trace lost the flag's
+  // update when the main initial block also assigned it.
+  always @(posedge resume)   saw_resume = 1'b1;
+  always @(posedge doorbell) saw_bell   = 1'b1;
 
   initial begin
-    saw_resume = 1'b0;
-    saw_bell = 1'b0;
     repeat (3) @(posedge clk);
     rst_n = 1'b1;
     rd(12'h000, v); expect_eq("ID", v, 32'h7FA0_0100);
@@ -99,8 +98,8 @@ module tb_tfa_csr;
     expect_eq("doorbell", {31'd0, saw_bell}, 32'd1);
     rd(12'h030, v); expect_eq("HEAD", v, 32'd3);
     rd(12'h08C, v); expect_eq("SREG3", v, 32'd3);
-    @(negedge clk); ev_cmd_irq = 1'b1;
-    @(negedge clk); ev_cmd_irq = 1'b0;
+    @(negedge clk); ev_cmd_irq <= 1'b1;
+    @(negedge clk); ev_cmd_irq <= 1'b0;
     expect_eq("irq masked", {31'd0, irq}, 32'd0);
     wr(12'h018, 32'd1);
     @(negedge clk);
