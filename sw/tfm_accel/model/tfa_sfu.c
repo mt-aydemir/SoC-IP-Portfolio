@@ -67,9 +67,14 @@ static uint32_t exp_scaled(uint32_t x, int64_t k_q24)
     return tfa_sfu_exp2_q16(tfa_rne_shift(t * k_q24, 24));
 }
 
+int64_t tfa_sfu_exp_arg_q16(uint32_t x)
+{
+    return tfa_rne_shift(to_q16_clamped(x, -87, 88) * TFA_LOG2E_Q24, 24);
+}
+
 uint32_t tfa_sfu_exp(uint32_t x)
 {
-    return exp_scaled(x, TFA_LOG2E_Q24);
+    return tfa_sfu_exp2_q16(tfa_sfu_exp_arg_q16(x));
 }
 
 uint32_t tfa_sfu_recip(uint32_t x)

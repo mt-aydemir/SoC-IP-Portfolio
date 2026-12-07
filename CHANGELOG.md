@@ -11,6 +11,14 @@ the repository uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Online softmax specification and model.** `docs/source/tfa_softmax_spec.md`
+  specifies `tfa_softmax`, a streaming softmax that finds the maximum and the
+  normaliser in one pass, keeping the running maximum as an integer power of
+  two so the rescale is an exact exponent subtraction, with a per-element
+  mask for causal and padding masks. `sw/tfm_accel/model/tfa_softmax.c` is its
+  golden model; `test_softmax` (in `make test`) shows the one-pass result equal
+  to the two-pass algorithm bit for bit and its accuracy no worse than the
+  vector unit's five-command sequence. The RTL follows.
 - **Reference manual.** `scripts/build_manual.py` turns the catalogue into one
   databook-style HTML page: a catalogue map, the verification flow, a getting
   started walk-through, and a datasheet per IP with a block symbol drawn from

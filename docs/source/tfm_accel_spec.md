@@ -445,6 +445,8 @@ the host test supplies them with the golden model as the device.
 * decoupled DMA / compute queues with dependency tokens (overlap of `LOAD`
   with `GEMM`), using `flags[15:9]`;
 * causal mask (`VEXP` with a column limit), KV cache layouts;
+* an online softmax stage on the score drain, specified on its own as
+  `tfa_softmax` (one pass for maximum and sum, per-element mask);
 * fp8 or int4 weights.
 
 ## 13. Vector unit micro-architecture

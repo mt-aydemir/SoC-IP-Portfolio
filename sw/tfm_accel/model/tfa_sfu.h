@@ -11,6 +11,11 @@
 
 /* 2^(T / 2^16) for a signed Q8.16 argument, clamped to [-126, 127]. */
 uint32_t tfa_sfu_exp2_q16(int64_t t);
+/*
+ * The argument EXP passes to EXP2: x clamped to [-87, 88], times log2(e),
+ * as signed Q8.16 (spec 6.2). Shared with the online softmax (tfa_softmax).
+ */
+int64_t tfa_sfu_exp_arg_q16(uint32_t x);
 /* e^x, x in fp32 */
 uint32_t tfa_sfu_exp(uint32_t x);
 /* 1/x; RECIP(+-0) = +-max */

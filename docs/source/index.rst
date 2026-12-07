@@ -57,6 +57,7 @@ Design specifications
    :caption: Specifications
 
    tfm_accel_spec
+   tfa_softmax_spec
 
 The catalogue
 =============

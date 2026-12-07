@@ -2,7 +2,9 @@
 
 The golden model, the driver and the bring-up program for
 [`tfm_accel`](../../ip/ml/tfm_accel). The specification is
-[`docs/source/tfm_accel_spec.md`](../../docs/source/tfm_accel_spec.md).
+[`docs/source/tfm_accel_spec.md`](../../docs/source/tfm_accel_spec.md); the
+online softmax unit's is
+[`docs/source/tfa_softmax_spec.md`](../../docs/source/tfa_softmax_spec.md).
 
 ```
 include/tfa_cmd.h         command builders (spec section 7), header only
@@ -11,7 +13,9 @@ src/tfa_drv.c
 include/tfa_selfcheck.h   bring-up program: the device against the model
 src/tfa_selfcheck.c
 model/                    golden model (C), also used by cocotb and UVM
+model/tfa_softmax.c       golden model of the online softmax unit (tfa_softmax)
 test/test_host.c          model self-test
+test/test_softmax.c       online softmax model self-test
 test/test_drv.c           driver and bring-up program, the model as the device
 ```
 
@@ -60,7 +64,7 @@ a comparison cannot pass by comparing nothing.
 ## Build and test
 
 ```bash
-make test        # model self-test and driver test
+make test        # model self-tests and driver test
 ```
 
 `test_drv` plays the device with a second golden model behind the
@@ -72,4 +76,5 @@ cocotb system test of `ip/ml/tfm_accel`.
 | Where | How it is checked | Ran here |
 |---|---|---|
 | model | `test_host`, 15.5 M checks | yes |
+| online softmax model | `test_softmax`: one pass = two passes bit for bit, accuracy, masks | yes |
 | driver, bring-up program | `test_drv`, model as the device, both configurations | yes |
