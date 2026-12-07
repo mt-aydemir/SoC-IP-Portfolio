@@ -9,7 +9,8 @@
 add_ip(
   NAME            tfa_sfu
   TOP             tfa_sfu
-  SOURCES         rtl/tfa_sfu_tables.sv rtl/tfa_sfu_exp.sv rtl/tfa_sfu_recip.sv
+  SOURCES         rtl/tfa_sfu_tables.sv rtl/tfa_sfu_exparg.sv rtl/tfa_sfu_exp2.sv
+                  rtl/tfa_sfu_exp.sv rtl/tfa_sfu_recip.sv
                   rtl/tfa_sfu.sv
   DEPENDS         tfa_fp
   SVTB            tb/tb_tfa_sfu.sv

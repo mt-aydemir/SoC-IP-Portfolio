@@ -9,6 +9,7 @@ add_ip_category(ml
   systolic_pe
   tfa_fp
   tfa_sfu
+  tfa_softmax
   tfa_vu_lane
   tfa_vu
   requant_int8

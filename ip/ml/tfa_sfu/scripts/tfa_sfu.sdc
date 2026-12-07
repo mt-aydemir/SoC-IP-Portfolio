@@ -27,7 +27,7 @@ set _p [expr {$TFA_SFU_INST eq "" ? "" : "$TFA_SFU_INST/"}]
 # bits) has a stage of its own; its paths are grouped by name when the
 # product register survives synthesis under that name.
 #-----------------------------------------------------------------------------
-set _prod [get_nets -quiet ${_p}u_exp/p_q*]
+set _prod [get_nets -quiet ${_p}u_exp/u_arg/p_q*]
 if {[llength $_prod] > 0} {
     group_path -name tfa_sfu_exp_product -through $_prod
 }

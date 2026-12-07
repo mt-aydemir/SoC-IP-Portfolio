@@ -49,7 +49,7 @@ below 2⁻¹²⁶. The model's self-test checks this for every lane count.
 | Parameter | Default | Range | Meaning |
 |---|---|---|---|
 | `LANES` | 8 | 1, 2, 4, 8, 16 | elements per beat, in and out |
-| `MAX_LEN` | 1024 | multiple of `LANES`, ≥ 4·`LANES` | longest row, in elements |
+| `MAX_LEN` | 1024 | `MAX_LEN / LANES` a power of two ≥ 4 | longest row, in elements |
 
 Four partial sums per lane (`SUBACC = 4`) are fixed, as in the vector unit's
 reductions (tfm_accel §6.1), so that a pipelined fp32 adder can take one
@@ -60,7 +60,7 @@ element per lane per cycle.
 | Port | Dir | Width | Description |
 |---|---|---|---|
 | `clk` | in | 1 | clock, rising edge |
-| `rst_n` | in | 1 | synchronous reset, active low |
+| `rst_n` | in | 1 | reset, active low: asserted asynchronously, released synchronously |
 | `s_valid` | in | 1 | input beat valid |
 | `s_ready` | out | 1 | input beat accepted when both are high |
 | `s_data` | in | 16·`LANES` | bf16 scores, element `i` in bits `[16i+15:16i]` |
@@ -162,39 +162,60 @@ although it does one pass less.
 ### 5.1 Data path
 
 ```
-            ┌──────── row buffer A/B (bf16 + keep, MAX_LEN each) ────────┐
-s_* ──► EXPARG ──► k-update ──► EXP2 ──► SCALE2 + add ──► 4 partials/lane │
-          (×L)      (int max)    (SFU)     (tfa_fp_add)        │          │
-                                                         merge tree       │
-                                                         RECIP → R        │
-row buffer ──► EXPARG ──► EXP2(t − K) ──► × R ──► bf16 ──────────────────► m_*
+s_* ──► row buffer (circular, 2·MAX_LEN elements) ────────────────► pass 2 ──► FIFO ──► m_*
+   │                                                                  ▲ (K, R)
+   └──► LANES × tfa_softmax_lane                                      │
+        EXPARG → k-update → EXP2 → SCALE2 + add → 4 partials × 2 banks
+                                                  ▲ narrow port ▼
+                                          tfa_softmax_merge (in place) → RECIP → bf16
 ```
 
-* **Pass 1** runs at the input rate. The integer `k'` of each partial is
-  decided as the element enters (an 8-bit compare), so the exponential's
-  argument `t − k'·2^16` is known before the SFU; the shift `k − k'` travels
-  with the element to the accumulator. A partial is updated once every four
-  cycles, longer than the adder's latency, so the stream never stalls.
-* **Row buffers** hold the bf16 inputs and keep bits of two rows: pass 1 of
-  row `r + 1` fills one while pass 2 of row `r` reads the other. Storing the
-  bf16 input rather than `t` costs a second EXPARG multiplier and saves
-  9 bits per element.
-* **Merge** uses the accumulators' own adders, as the vector unit's
-  reductions do: `2 + log₂ LANES` dependent levels.
-* **Pass 2** is EXPARG, EXP2, one fp32 × bf16 multiply and a narrowing per
-  lane, with `m_ready` back-pressure stalling the whole pass.
+* **Pass 1** (`tfa_softmax_lane`, one per lane) runs at the input rate. The
+  integer `k'` of each partial is decided as the element enters (an 8-bit
+  compare), so the exponential's argument `t − k'·2^16` is known before the
+  SFU's EXP2 half; the shift `k − k'` travels with the element to the
+  accumulator. A partial is updated once every four beats, longer than the
+  adder's latency, so the stream never stalls and the loop needs no bypass.
+  The SFU's EXP is split for this into `tfa_sfu_exparg` (x → t) and
+  `tfa_sfu_exp2` (t → 2^t); `tfa_sfu_exp` is the two in series.
+* **Row buffer**: one circular buffer of `2·MAX_LEN` elements (bf16 + keep)
+  rather than two ping-pong halves, so a row's places are freed as pass 2
+  reads them. Up to four rows are open at once, alternating between two
+  banks of partials. Storing the bf16 input rather than `t` costs a second
+  EXPARG and saves 9 bits per element.
+* **Merge** (`tfa_softmax_merge`) has its own fp32 adder and works in place
+  in the row's bank, through a narrow port: a read request (bank and two
+  sub-accumulators) broadcast to the lanes and registered in each, the two
+  lanes' partials selected a cycle later, and a one-hot write. A merge issued
+  in cycle `c` is written at the end of `c + 6`; merges within a level are
+  independent, and a level starts once the last write of the one before it
+  is done. Slot 0 is then read back, the bank is emptied, and the
+  reciprocal and a narrowing give `R`. A bank is taken by a new row only
+  once its row's merge is done.
+* **Pass 2** (`tfa_softmax_out`) is EXPARG, EXP2, one fp32 × bf16 multiply
+  and a narrowing per lane. Buffer reads are issued only against free
+  places in the output FIFO (`OUT_LAT + 5` beats), so the pipeline never
+  stalls; `m_ready` back-pressure only holds reads back.
+* **Fan-out.** The flow's generic library has one drive strength and no
+  buffering. A first version that copied all partials into the merge, and
+  drove every lane's banks from one register, failed timing by 9.8 ns on
+  nets of about 1 300 loads; registering the merge's request and clear in
+  every lane, and merging in place, removed them.
 
-### 5.2 Throughput and latency targets
+### 5.2 Throughput and latency (`LANES = 8`)
 
-| Item | Target |
+| Item | Value |
 |---|---|
-| Clock | 200 MHz on the generic library flow (5 ns), as the other tfa blocks |
-| Input | one beat per cycle for rows of at least 32 beats |
-| Row latency | `len / LANES` + about 60 cycles from `s_last` to the first output beat |
-| Storage | 2 · `MAX_LEN` · 17 bits (34 Kibit at the defaults) |
+| Clock | 5 ns met on the generic library flow (worst setup slack 2.79 ns) |
+| Merge | 31 merges, each level waiting for its last write, then the reciprocal: about 75 cycles per row |
+| Input | one beat per cycle for rows of about 88 beats or more (measured: 1.000 with 96-beat rows) |
+| Row latency | about 100 cycles from `s_last` to the first output beat |
+| Storage | 2 · `MAX_LEN` · 17 bits (34 Kibit at the defaults), plus 2 · 4 · `LANES` partials |
 
-Short rows are limited by the merge and reciprocal (about 40 cycles per
-row), not by the stream.
+Shorter rows are limited by the merge, one row per merge. A merge that
+started each level as soon as the slots it needs were written, or two merge
+adders, would halve that; neither is needed for attention rows of 128 keys
+or more.
 
 ## 6. Verification plan
 
@@ -203,8 +224,8 @@ row), not by the stream.
 | Model | `test_softmax`: building blocks, online = two-pass bit for bit for `LANES` 1–16, accuracy against double, masks, an all-masked row, one-element rows, Inf/NaN/huge inputs |
 | cocotb | RTL against the model through `tfaref` (ctypes), every output bit; random lengths, masks, back-pressure on `m_ready` and gaps on `s_valid`, too-long rows |
 | SV testbench | independent of the model: softmax against `$exp` in real arithmetic within §4.5's bound; sum to 1 |
-| Formal | the stream protocol (stable data under back-pressure, beat count in = out, `m_last` placement) and the partial update with a mutant shown to be caught |
-| Synthesis/STA | Yosys + OpenSTA at 5 ns; `tfa_sfu` and `tfa_fp_*` instances as blackboxes if the flat netlist is too large (hierarchical synthesis) |
+| Formal | the in-place merge schedule (no merge reads a slot still being written, the pair and write schedule, one result per row) by k-induction, with a mutant shown to be caught; the stream protocol is covered by the testbenches' every-beat checks |
+| Synthesis/STA | Yosys + OpenSTA at 5 ns, hierarchical: the `tfa_sfu` halves, `tfa_fp_*` units and the memories as blackboxes, timed in their own IPs |
 
 ## 7. Use in tfm_accel and later work
 

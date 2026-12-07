@@ -11,6 +11,15 @@ the repository uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`tfa_softmax` RTL.** `ip/ml/tfa_softmax` implements the online softmax
+  specification bit for bit: per-lane pass 1 (`tfa_softmax_lane`), an
+  in-place merge tree over a narrow, per-lane registered port
+  (`tfa_softmax_merge`), pass 2 against output-FIFO credits, a circular row
+  buffer with up to four rows open. One beat per cycle for rows of about 88
+  beats or more at `LANES = 8`; 5 ns met with 2.79 ns of slack. Verified by
+  cocotb against the golden model (every bit), an SV testbench against
+  `$exp`, and a k-induction proof of the merge schedule. `tfa_sfu_exp` is now
+  `tfa_sfu_exparg` + `tfa_sfu_exp2`, the halves the softmax uses apart.
 - **Online softmax specification and model.** `docs/source/tfa_softmax_spec.md`
   specifies `tfa_softmax`, a streaming softmax that finds the maximum and the
   normaliser in one pass, keeping the running maximum as an integer power of
@@ -18,7 +27,7 @@ the repository uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   mask for causal and padding masks. `sw/tfm_accel/model/tfa_softmax.c` is its
   golden model; `test_softmax` (in `make test`) shows the one-pass result equal
   to the two-pass algorithm bit for bit and its accuracy no worse than the
-  vector unit's five-command sequence. The RTL follows.
+  vector unit's five-command sequence.
 - **Reference manual.** `scripts/build_manual.py` turns the catalogue into one
   databook-style HTML page: a catalogue map, the verification flow, a getting
   started walk-through, and a datasheet per IP with a block symbol drawn from

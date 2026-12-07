@@ -7,12 +7,12 @@ accelerator's specification.
 | | |
 |---|---|
 | **Category** | `ml` |
-| **Top module** | `tfa_sfu` (sub-blocks `tfa_sfu_exp`, `tfa_sfu_recip`, `tfa_sfu_tables`) |
+| **Top module** | `tfa_sfu` (sub-blocks `tfa_sfu_exp` = `tfa_sfu_exparg` + `tfa_sfu_exp2`, `tfa_sfu_recip`, `tfa_sfu_tables`) |
 | **Clock domains** | 1 (`clk`) |
 | **Reset** | `rst_n`, active low, async assert / sync release; valid pipeline only |
 | **Latency** | 13 cycles, every function |
 | **Throughput** | one operation per cycle, any mix of functions |
-| **Timing** | 5 ns met on the portfolio's generic library (worst slack 1.38 ns) |
+| **Timing** | 5 ns met on the portfolio's generic library (worst slack 1.93 ns) |
 | **Depends on** | `tfa_fp` |
 | **Licence** | Apache-2.0 |
 

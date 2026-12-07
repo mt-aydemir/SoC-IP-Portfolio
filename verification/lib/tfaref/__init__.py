@@ -23,7 +23,7 @@ from pathlib import Path
 
 _ROOT = Path(os.path.abspath(__file__)).parents[3]
 MODEL_DIR = _ROOT / "sw" / "tfm_accel" / "model"
-_SOURCES = ("tfa_fp.c", "tfa_sfu.c", "tfa_model.c", "tfa_ffi.c")
+_SOURCES = ("tfa_fp.c", "tfa_sfu.c", "tfa_softmax.c", "tfa_model.c", "tfa_ffi.c")
 
 _lib: ctypes.CDLL | None = None
 
@@ -52,6 +52,9 @@ def _build() -> ctypes.CDLL:
         "tfa_sfu_recip": (u32, [u32]),
         "tfa_sfu_rsqrt": (u32, [u32, ctypes.POINTER(ctypes.c_int)]),
         "tfa_sfu_gelu": (u32, [u16]),
+        "tfa_softmax_row": (ctypes.c_int, [ctypes.POINTER(u16), ctypes.POINTER(ctypes.c_uint8),
+                                           ctypes.c_uint, ctypes.c_uint,
+                                           ctypes.POINTER(u16), ctypes.c_void_p]),
         "tfa_ffi_new": (ctypes.c_void_p, [ctypes.c_uint]),
         "tfa_ffi_free": (None, [ctypes.c_void_p]),
         "tfa_ffi_exec": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p]),
@@ -136,6 +139,19 @@ def sfu_rsqrt(x: int) -> tuple[int, bool]:
 
 def sfu_gelu(x16: int) -> int:
     return lib().tfa_sfu_gelu(x16)
+
+
+# -- the online softmax unit (tfa_softmax_spec) -------------------------------
+def softmax_row(x: list[int], keep: list[int] | None, lanes: int) -> list[int]:
+    """tfa_softmax's output (bf16 bits) for one row of bf16 inputs; keep[i] = 0
+    masks element i (None keeps all). len(x) must be a multiple of lanes."""
+    n = len(x)
+    xs = (ctypes.c_uint16 * n)(*x)
+    ks = (ctypes.c_uint8 * n)(*keep) if keep is not None else None
+    ps = (ctypes.c_uint16 * n)()
+    if lib().tfa_softmax_row(xs, ks, n, lanes, ps, None) != 0:
+        raise ValueError(f"tfa_softmax_row rejected len {n}, lanes {lanes}")
+    return list(ps)
 
 
 # -- the machine (spec sections 4-9) ----------------------------------------

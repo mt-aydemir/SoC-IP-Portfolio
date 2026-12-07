@@ -8,6 +8,13 @@ and this IP is versioned independently under
 
 ## [Unreleased]
 
+### Changed
+
+- `tfa_sfu_exp` is split into `tfa_sfu_exparg` (x to the base-2 argument t
+  in Q8.16) and `tfa_sfu_exp2` (t to 2^t), wired in series with the same
+  registers, so `tfa_softmax` can use the halves apart. Results, latency and
+  timing are unchanged.
+
 ### Added
 
 - First release: EXP, RECIP, RSQRT and GELU of the tfm_accel specification,
