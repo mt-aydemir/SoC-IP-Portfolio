@@ -11,6 +11,13 @@ the repository uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Reference manual.** `scripts/build_manual.py` turns the catalogue into one
+  databook-style HTML page: a catalogue map, the verification flow, a getting
+  started walk-through, and a datasheet per IP with a block symbol drawn from
+  its RTL ports, its parameters, README sections, dependencies, and synthesis
+  and timing figures. Everything is read from the repository and the reports;
+  `build_site.py` publishes it at `manual/` on GitHub Pages and
+  `repo.release_tools` checks it is there.
 - **Hierarchical synthesis.** `run_synth.py --blackbox MODULE`, passed through
   `add_ip(SYNTH_ARGS ...)`, keeps every instance of a block that is
   synthesised and timed as its own IP as a blackbox, so a top too large for a

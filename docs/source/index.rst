@@ -33,6 +33,11 @@ analysis in that order. An IP that fails any stage does not ship.
 Start here
 ==========
 
+On the published site, the `reference manual <manual/index.html>`_ shows
+every block as a datasheet (block symbol, ports, parameters, implementation
+figures and flow results) and the `flow reports <reports/index.html>`_ of the
+same CI run sit next to it. ``scripts/build_site.py`` adds both.
+
 .. toctree::
    :maxdepth: 2
    :caption: Guides

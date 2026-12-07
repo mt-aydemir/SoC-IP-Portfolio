@@ -114,7 +114,8 @@ def check_site(root: Path, tmp: Path) -> list[str]:
             "--reports", str(reports), "--out", str(out), "--commit", "abc123")
     if r.returncode != 0:
         return [f"build_site failed: {r.stderr}"]
-    for name in ("index.html", ".nojekyll", "reports/index.html", "reports/sta/good.rpt"):
+    for name in ("index.html", ".nojekyll", "reports/index.html", "reports/sta/good.rpt",
+                 "manual/index.html"):
         if not (out / name).is_file():
             errors.append(f"site is missing {name}")
     page = (out / "reports" / "index.html").read_text(encoding="utf-8")
@@ -126,6 +127,15 @@ def check_site(root: Path, tmp: Path) -> list[str]:
             errors.append(f"{rel}: summary text {text!r} missing")
     if "8 of 12 reports passed" not in page:
         errors.append("headline count wrong")
+    if '<a href="../manual/index.html">' not in page:
+        errors.append("reports page does not link the manual")
+    manual = out / "manual" / "index.html"
+    if manual.is_file():
+        text = manual.read_text(encoding="utf-8")
+        for needle in ('id="ip-fifo_sync"', "{{", 'Block symbol of fifo_sync'):
+            present = needle in text
+            if present == (needle == "{{"):
+                errors.append(f"manual: {needle!r} {'left in' if present else 'missing'}")
     return errors
 
 
