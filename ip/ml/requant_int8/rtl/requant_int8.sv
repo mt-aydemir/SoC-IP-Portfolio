@@ -57,8 +57,12 @@
 //   MULT_WIDTH   Fixed-point multiplier width, unsigned.
 //   SHIFT_WIDTH  Width of the shift amount, unsigned.
 //   OUT_WIDTH    Output, zero point and clamp width, two's complement.
+//   SPLIT_ROUND  1 adds a register between the rounding shift and the
+//                offset and clamp: four cycles instead of three. Stage 3
+//                in one cycle is about 5.9 ns on the K26 (30 logic levels
+//                across the 58-bit product); split, it closes at 200 MHz.
 //
-// Latency     : 3 cycles
+// Latency     : 3 cycles, or 4 with SPLIT_ROUND = 1
 // Throughput  : one result per cycle
 // Reset       : asynchronous assertion, synchronous release, active low
 //
@@ -71,7 +75,8 @@ module requant_int8 #(
     parameter int unsigned ACC_WIDTH   = 32,
     parameter int unsigned MULT_WIDTH  = 24,
     parameter int unsigned SHIFT_WIDTH = 6,
-    parameter int unsigned OUT_WIDTH   = 8
+    parameter int unsigned OUT_WIDTH   = 8,
+    parameter int unsigned SPLIT_ROUND = 0
 ) (
     input  wire                    clk,
     input  wire                    rst_n,
@@ -192,7 +197,41 @@ module requant_int8 #(
     end
 
     rounded = (product_s2 + adjust) >>> shift_s2;
-    offset  = rounded + PROD_WIDTH'(zero_point_s2);
+  end
+
+  // Optionally a register here (SPLIT_ROUND): the offset and the clamp then
+  // run in a cycle of their own.
+  logic                          valid_r;
+  logic signed [PROD_WIDTH-1:0]  rounded_r;
+  logic signed [OUT_WIDTH-1:0]   zero_point_r;
+  logic signed [OUT_WIDTH-1:0]   min_r;
+  logic signed [OUT_WIDTH-1:0]   max_r;
+
+  if (SPLIT_ROUND != 0) begin : g_split
+    always_ff @(posedge clk or negedge rst_n) begin
+      if (!rst_n) begin
+        valid_r <= 1'b0;
+      end else begin
+        valid_r <= valid_s2;
+      end
+    end
+
+    always_ff @(posedge clk) begin
+      rounded_r    <= rounded;
+      zero_point_r <= zero_point_s2;
+      min_r        <= min_s2;
+      max_r        <= max_s2;
+    end
+  end else begin : g_no_split
+    assign valid_r      = valid_s2;
+    assign rounded_r    = rounded;
+    assign zero_point_r = zero_point_s2;
+    assign min_r        = min_s2;
+    assign max_r        = max_s2;
+  end
+
+  always_comb begin
+    offset = rounded_r + PROD_WIDTH'(zero_point_r);
   end
 
   logic signed [PROD_WIDTH-1:0] clamp_low;
@@ -201,14 +240,14 @@ module requant_int8 #(
   logic                         clipped;
 
   always_comb begin
-    clamp_low  = PROD_WIDTH'(min_s2);
-    clamp_high = PROD_WIDTH'(max_s2);
+    clamp_low  = PROD_WIDTH'(min_r);
+    clamp_high = PROD_WIDTH'(max_r);
 
     if (offset < clamp_low) begin
-      clamped = min_s2;
+      clamped = min_r;
       clipped = 1'b1;
     end else if (offset > clamp_high) begin
-      clamped = max_s2;
+      clamped = max_r;
       clipped = 1'b1;
     end else begin
       clamped = OUT_WIDTH'(offset);
@@ -222,9 +261,9 @@ module requant_int8 #(
       out_data  <= '0;
       saturated <= 1'b0;
     end else begin
-      out_valid <= valid_s2;
+      out_valid <= valid_r;
       out_data  <= clamped;
-      saturated <= valid_s2 && clipped;
+      saturated <= valid_r && clipped;
     end
   end
 
@@ -280,8 +319,8 @@ module requant_int8 #(
       min_s3 <= '0;
       max_s3 <= '0;
     end else begin
-      min_s3 <= min_s2;
-      max_s3 <= max_s2;
+      min_s3 <= min_r;
+      max_s3 <= max_r;
     end
   end
 

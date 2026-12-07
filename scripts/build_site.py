@@ -4,6 +4,8 @@
 The site is the Sphinx HTML at the root and the flow's reports under
 ``reports/``, with ``reports/index.html`` summarising them: one row per IP
 and one column per stage, each cell linking to the report it was read from.
+``manual/index.html`` is the reference manual, one datasheet per IP, built by
+``build_manual.py`` from the repository and the same reports.
 
 Nothing is recomputed here. Every figure comes from a file the regression
 wrote, so the page shows what the run found, including failures.
@@ -42,7 +44,11 @@ def read_synth(path: Path) -> tuple[bool, str]:
     data = json.loads(path.read_text(encoding="utf-8"))
     ok = data.get("status") == "pass"
     if "total_cells" in data:
-        return ok, f"{data['total_cells']} cells, area {data.get('area', '?')}"
+        note = f"{data['total_cells']} cells, area {data.get('area', '?')}"
+        # Hierarchical synthesis: the figures leave the blackboxes out.
+        if data.get("blackboxes"):
+            note += f", without {', '.join(data['blackboxes'])}"
+        return ok, note
     return ok, str(data.get("status", "?"))
 
 
@@ -145,7 +151,8 @@ a {{ color: inherit; }}
 </style></head><body>
 <h1>Flow reports</h1>
 <p>Commit <code>{html.escape(commit[:12] or "unknown")}</code>{run}.
-{passed} of {total} reports passed. <a href="../index.html">Documentation</a></p>
+{passed} of {total} reports passed. <a href="../index.html">Documentation</a>,
+<a href="../manual/index.html">reference manual</a></p>
 <table><thead><tr><th>IP</th>{head}</tr></thead><tbody>
 {chr(10).join(rows)}
 </tbody></table></body></html>
@@ -174,7 +181,13 @@ def main() -> int:
     (out / "reports").mkdir(exist_ok=True)
     (out / "reports" / "index.html").write_text(
         render(table, args.commit, args.run_url), encoding="utf-8")
-    print(f"site: {out} ({len(table)} IPs with reports)")
+    sys.dont_write_bytecode = True  # keep scripts/ free of __pycache__
+    import build_manual  # noqa: E402  (same directory as this script)
+    root = Path(__file__).resolve().parents[1]
+    (out / "manual").mkdir()
+    (out / "manual" / "index.html").write_text(
+        build_manual.build(root, out / "reports"), encoding="utf-8")
+    print(f"site: {out} ({len(table)} IPs with reports, manual included)")
     return 0
 
 

@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoC IP Reference Manual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a semiconductor reference manual, read and searched by engineers
+   IDEA the printed IP databook: numbered chapters, one datasheet per block, a block symbol and pin table on each
+   PICTURE the catalogue map: every block as a chip, its seven flow stages lit; the verification route; a symbol per datasheet
+   COLOUR white paper, black ink, concrete planes for tables, safety yellow on the one thing you are on; green and red only for pass and fail
+   TYPE Hanken Grotesk for text and titles, JetBrains Mono for signals and code
+   LAYOUT laptop: sticky contents on the left, one reading column; phone: contents fold to a search and a row of chapter links */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--soft:light-dark(#55554f,#a9a8a1);
+--plane:light-dark(#efefec,#252523);--plane2:light-dark(#d8d8d4,#34342f);--rule:light-dark(#d8d8d4,#3a3a35);
+--mark:#ffe600;--markink:#141414;--ok:light-dark(#1d7f45,#5fd08c);--bad:light-dark(#c4261d,#ff7a6e);--link:light-dark(#1d2bd8,#9aa3ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link);text-decoration-thickness:1px;text-underline-offset:2px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.86em}
+code{overflow-wrap:anywhere}
+h1,h2,h3,h4,h5{line-height:1.12;letter-spacing:-.015em;text-wrap:balance;margin:0}
+h2{font-size:clamp(30px,3.4vw,42px);font-weight:700}
+h3{font-size:24px;font-weight:700}
+h4{font-size:19px;font-weight:600;margin:28px 0 8px}
+h5{font-size:16px;font-weight:600;margin:20px 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.muted{color:var(--soft);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.layout{grid-template-columns:272px minmax(0,1fr)}}
+/* contents */
+.toc{border-bottom:1px solid var(--rule);padding:14px max(4vw,16px);background:var(--bg)}
+.toc-title{font-weight:700;font-size:16px;margin:0 0 10px}
+.toc input{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:9px 12px;border:1px solid var(--plane2);background:var(--bg);color:var(--ink);border-radius:4px;min-height:44px}
+.toc input:focus-visible{outline:3px solid var(--mark);outline-offset:1px}
+.toc ul{list-style:none;margin:0;padding:0}
+.toc .chap{display:flex;gap:4px 14px;overflow-x:auto;padding:10px 0 2px;white-space:nowrap}
+.toc .chap li{flex:none}.toc .chap a{flex:none;color:var(--ink);text-decoration:none;font-weight:500;padding:6px 0}
+.toc .tree{display:none}
+@media(min-width:1000px){
+.toc{position:sticky;top:0;height:100vh;overflow-y:auto;border-bottom:0;border-right:1px solid var(--rule);padding:22px 18px 40px}
+.toc .chap{display:block;padding:12px 0 6px;white-space:normal}
+.toc .chap a{display:block;padding:3px 8px;border-radius:3px}
+.toc .tree{display:block}
+.toc .tree>li{margin-top:12px}
+.toc .tree>li>a{font-weight:600;color:var(--ink);text-decoration:none;display:block;padding:3px 8px}
+.toc .tree ul a{display:block;padding:2px 8px 2px 18px;color:var(--soft);text-decoration:none;font:13px "JetBrains Mono",monospace;border-radius:3px}
+.toc a:hover{background:var(--plane)}
+.toc a.on{background:var(--mark);color:var(--markink)!important}}
+.toc li.hide{display:none}
+.toc .empty{display:none;color:var(--soft);font-size:14px;padding:8px}
+/* page */
+main{padding:0 max(4vw,16px) 80px;max-width:1120px}
+.cover{padding:clamp(28px,5vw,64px) 0 28px;border-bottom:3px solid var(--ink)}
+.cover h1{font-size:clamp(36px,4.6vw,56px);font-weight:700;line-height:1.02;letter-spacing:-.025em;max-width:16ch}
+.cover .lede{font-size:19px;max-width:62ch;margin-top:16px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:0;margin:26px 0 0;border-top:1px solid var(--rule)}
+.figs div{padding:14px 16px 4px 0;border-bottom:1px solid var(--rule)}
+.figs b{display:block;font-size:clamp(28px,3vw,38px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.figs span{font-size:14px;color:var(--soft)}
+.stamp{font-size:14px;color:var(--soft);margin-top:16px}
+/* catalogue map */
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:18px 16px;margin:28px 0 8px}
+.mapcol h3{font-size:15px;font-weight:700;margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.mapcol h3 a{color:var(--ink);text-decoration:none}
+.chip{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;margin-bottom:5px;background:var(--plane);border-left:3px solid var(--plane2);color:var(--ink);text-decoration:none;font:13px "JetBrains Mono",monospace}
+.chip:hover,.chip:focus-visible{border-left-color:var(--mark);background:var(--plane2);outline:none}
+.strip{display:inline-flex;gap:2px;flex:none}
+.strip i{display:block;width:7px;height:12px;background:var(--plane2)}
+.strip i.ok{background:var(--ok)}.strip i.bad{background:var(--bad)}
+.chip .strip i.none{background:transparent;outline:1px solid var(--plane2);outline-offset:-1px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft);margin:6px 0 0}
+.legend .strip{vertical-align:-1px;margin-right:6px}
+/* chapters */
+.chapter{padding-top:56px}
+.ch-head{border-bottom:1px solid var(--rule);padding-bottom:16px;margin-bottom:20px}
+.ch-head h2 .no{display:inline-block;min-width:1.4em;color:var(--soft);font-weight:500}
+.lede{font-size:18px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--rule)}
+thead th{background:var(--plane);font-weight:600;font-size:14px;white-space:nowrap}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+caption{text-align:left;font-weight:600;font-size:14px;padding:0 0 6px;color:var(--soft)}
+.scroll{overflow-x:auto;margin:0 0 14px}
+pre{overflow-x:auto;margin:0}
+.code{border:1px solid var(--plane2);border-radius:4px;margin:10px 0 16px;background:var(--plane)}
+.code-bar{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 4px 12px;border-bottom:1px solid var(--plane2);font-size:13px;color:var(--soft)}
+.copy{font:13px "Hanken Grotesk",sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--plane2);border-radius:3px;padding:4px 12px;min-height:32px;cursor:pointer}
+.copy:hover{border-color:var(--ink)}.copy:focus-visible{outline:3px solid var(--mark)}
+.code pre{padding:12px 14px;font-size:13.5px;line-height:1.55}
+.code .k{font-weight:600}.code .c{color:var(--soft)}
+blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--plane2);color:var(--soft)}
+/* flow */
+.flow{margin:8px 0 20px}
+.flow svg{display:block;min-width:980px;width:100%;height:auto}
+.flow text{fill:currentColor;font:13px "Hanken Grotesk",sans-serif}
+.flow .st{font-weight:700;font-size:15px}
+.flow .tool{font:12px "JetBrains Mono",monospace;fill:var(--soft)}
+.flow .rail{stroke:currentColor;stroke-width:3}
+.flow .node{fill:var(--bg);stroke:currentColor;stroke-width:3}
+.flow .hl{fill:var(--mark);stroke:#141414}
+figcaption{font-size:14px;color:var(--soft);margin-top:6px;max-width:72ch}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:0 28px}
+.stages div{border-top:1px solid var(--rule);padding:10px 0 4px}
+.stages b{display:block}
+/* tutorial */
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps>li{counter-increment:s;display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:0 14px;padding:18px 0;border-top:1px solid var(--rule)}
+.steps>li::before{content:counter(s);font-size:28px;font-weight:700;line-height:1;color:var(--ink)}
+.steps h3{font-size:20px;margin:2px 0 8px}
+/* datasheet */
+.ds{margin-top:44px;padding-top:22px;border-top:3px solid var(--ink)}
+.ds-head h3{font-size:clamp(24px,2.6vw,30px)}
+.ds-head h3 code{font-size:1em;font-weight:600}
+.ds-sum{font-size:18px;margin:8px 0 10px}
+.ds-meta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;color:var(--soft)}
+.ds-top{display:grid;grid-template-columns:minmax(0,1fr);gap:18px 28px;margin:18px 0 8px;align-items:start}
+@media(min-width:1180px){.ds-top{grid-template-columns:max-content minmax(0,1fr)}.ds-top.wide{grid-template-columns:minmax(0,1fr)}.ds-top.wide .ds-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:0 28px;align-items:start}.ds-top.wide .impl{margin-top:0}}
+@media(min-width:700px) and (max-width:1179px){.ds-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:0 28px;align-items:start}.impl{margin-top:0}}
+.sym-fig{margin:0;background:var(--plane);padding:16px 14px 10px;border-radius:4px}
+.sym-fig .scroll{margin:0}.sym-fig figcaption{width:0;min-width:100%}
+.sym{display:block;height:auto;margin:0 auto;color:var(--ink)}@media(max-width:600px){.sym{max-width:100%}}
+.sym-box{fill:var(--bg);stroke:currentColor;stroke-width:1.6}
+.sym-head{fill:var(--plane2)}
+.sym-title{font:600 14px "JetBrains Mono",monospace;fill:currentColor;text-anchor:middle}
+.sym-pin{font:12px "JetBrains Mono",monospace;fill:currentColor}
+.sym-w{font:10.5px "JetBrains Mono",monospace;fill:var(--soft);text-anchor:middle}
+.pin{stroke:currentColor;stroke-width:1.4}.pin.bus{stroke-width:3}
+.slash{stroke:currentColor;stroke-width:1.2}
+.arrow{fill:none;stroke:currentColor;stroke-width:1.4}
+.facts th{width:38%;font-weight:600;font-size:14px;color:var(--soft)}
+.facts td,.facts th{padding:6px 8px}
+.impl{margin-top:12px}
+.rel{font-size:15px;margin:12px 0 0}.rel span{color:var(--soft);font-size:14px;margin-right:6px}
+.ds-body{max-width:82ch}
+.catalog td:last-child{white-space:nowrap}
+.matrix{font-size:13px}
+.matrix th,.matrix td{padding:4px 8px;text-align:center}
+.matrix tbody th{text-align:left;font:13px "JetBrains Mono",monospace}
+.m-ok{color:var(--ok);font-weight:700}.m-bad{color:var(--bad);font-weight:700}.m-none{color:var(--plane2)}
+footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--rule);font-size:14px;color:var(--soft)}
+@media(max-width:600px){
+table{font-size:13px}th,td{padding:6px 4px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}
+.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}
+.stack td::before{content:attr(data-l);color:var(--soft);text-align:left;flex:none}
+.stack td:empty{display:none}
+.steps>li{grid-template-columns:2em minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <p class="toc-title">SoC IP Reference Manual</p>
+  <label for="find" class="muted">Find a block</label>
+  <input id="find" type="search" placeholder="fifo, axi, cordic…" autocomplete="off">
+  <ul class="chap">
+    <li><a href="#overview">1 Overview</a></li>
+    <li><a href="#flow">2 Verification flow</a></li>
+    <li><a href="#start">3 Getting started</a></li>
+    <li><a href="#appendix">{{LAST_CH}} Appendix</a></li>
+  </ul>
+  <p class="empty" id="noresult">No block matches.</p>
+  <ul class="tree">{{NAV}}</ul>
+</nav>
+
+<main>
+<section class="cover" id="overview">
+  <h1>SoC IP Portfolio Reference Manual</h1>
+  <p class="lede">{{N_IP}} synthesisable SystemVerilog blocks in {{N_CAT}} categories, plus {{N_EX}} integration examples. Every block is vendor-independent and goes through the same open-tool flow, in order: Verilator lint, cocotb and SystemVerilog simulation, SymbiYosys proofs where the block has properties, UVM where it has a bus, Yosys synthesis and OpenSTA timing. This manual holds a datasheet for each one.</p>
+  <div class="figs">
+    <div><b>{{N_IP}}</b><span>IP blocks</span></div>
+    <div><b>{{N_OK}}/{{N_RUNS}}</b><span>flow reports passing</span></div>
+    <div><b>{{N_FORMAL}}</b><span>blocks with formal proofs</span></div>
+    <div><b>{{N_UVM}}</b><span>with a UVM environment</span></div>
+    <div><b>{{N_TIMED}}</b><span>synthesised and timed</span></div>
+  </div>
+  <p class="stamp">Generated from commit <code>{{COMMIT}}</code> on branch <code>{{BRANCH}}</code>, {{DATE}}, and the regression reports of that commit. Every figure in the datasheets comes from those files. On the published site the <a href="../index.html">documentation</a> and the <a href="../reports/index.html">flow reports</a> sit next to this page.</p>
+</section>
+
+<section class="chapter" id="catalogue">
+  <div class="ch-head"><h2><span class="no">1</span>The catalogue at a glance</h2>
+  <p class="lede">Each chip is one block. Its seven cells are the flow's stages, left to right: lint, cocotb, SV testbench, formal, UVM, synthesis and timing. Filled green means that stage ran and passed; an empty cell means the block has no such stage.</p></div>
+  <div class="map">{{MAP}}</div>
+  <p class="legend"><span><span class="strip"><i class="ok"></i></span>passed</span><span><span class="strip"><i class="bad"></i></span>failed</span><span><span class="strip"><i class="none" style="outline:1px solid var(--plane2);outline-offset:-1px;background:transparent"></i></span>not part of this block's flow</span></p>
+</section>
+
+<section class="chapter" id="flow">
+  <div class="ch-head"><h2><span class="no">2</span>The verification flow</h2>
+  <p class="lede">One route for every block. The stages are CTest fixtures, so the order is enforced by the test runner: a block is simulated only once it lints clean, synthesised only once it simulates clean, and timed only once it synthesises.</p></div>
+  <figure class="flow">
+    <div class="scroll">
+    <svg viewBox="0 0 1100 230" role="img" aria-label="The flow: RTL goes through lint, simulation, formal, UVM, synthesis and timing, and ends in the published reports">
+      <line x1="40" y1="96" x2="1060" y2="96" class="rail"/>
+      <g>
+        <circle cx="40" cy="96" r="12" class="node hl"/><text x="40" y="60" text-anchor="middle" class="st">RTL</text><text x="40" y="136" text-anchor="middle" class="tool">ip/*/rtl</text>
+        <circle cx="185" cy="96" r="12" class="node"/><text x="185" y="60" text-anchor="middle" class="st">Lint</text><text x="185" y="136" text-anchor="middle" class="tool">Verilator -Wall</text><text x="185" y="156" text-anchor="middle" class="tool">Verible</text>
+        <circle cx="330" cy="96" r="12" class="node"/><text x="330" y="60" text-anchor="middle" class="st">Simulation</text><text x="330" y="136" text-anchor="middle" class="tool">cocotb 1.9.2</text><text x="330" y="156" text-anchor="middle" class="tool">SV testbench</text>
+        <circle cx="475" cy="96" r="12" class="node"/><text x="475" y="60" text-anchor="middle" class="st">Formal</text><text x="475" y="136" text-anchor="middle" class="tool">SymbiYosys + Z3</text><text x="475" y="156" text-anchor="middle" class="tool">k-induction</text>
+        <circle cx="620" cy="96" r="12" class="node"/><text x="620" y="60" text-anchor="middle" class="st">UVM</text><text x="620" y="136" text-anchor="middle" class="tool">UVM 2020-3.2</text><text x="620" y="156" text-anchor="middle" class="tool">Verilator 5.054</text>
+        <circle cx="765" cy="96" r="12" class="node"/><text x="765" y="60" text-anchor="middle" class="st">Synthesis</text><text x="765" y="136" text-anchor="middle" class="tool">Yosys 0.67</text><text x="765" y="156" text-anchor="middle" class="tool">generic cells</text>
+        <circle cx="910" cy="96" r="12" class="node"/><text x="910" y="60" text-anchor="middle" class="st">Timing</text><text x="910" y="136" text-anchor="middle" class="tool">OpenSTA 3.1.0</text><text x="910" y="156" text-anchor="middle" class="tool">setup and hold</text>
+        <circle cx="1060" cy="96" r="12" class="node hl"/><text x="1060" y="60" text-anchor="end" class="st">Reports</text><text x="1060" y="136" text-anchor="end" class="tool">build/reports</text><text x="1060" y="156" text-anchor="end" class="tool">GitHub Pages</text>
+      </g>
+      <text x="40" y="206" class="tool">gate: each stage starts only when the one before it has passed for that block</text>
+    </svg>
+    </div>
+    <figcaption>The route every block takes from source to published report. Formal and UVM run where a block has properties or a bus; the other stages run for every block.</figcaption>
+  </figure>
+  <div class="stages">
+    <div><b>Lint</b>Verilator <code>--lint-only -Wall</code>: zero errors and zero warnings. Verible checks language and style across RTL, testbenches and wrappers.</div>
+    <div><b>Simulation</b>cocotb on Verilator 5.020: every test passes and at least one ran. A self-checking SystemVerilog testbench must print <code>TEST PASSED</code>.</div>
+    <div><b>Formal</b>SymbiYosys with Z3: every assertion proved by k-induction, every cover statement reached.</div>
+    <div><b>UVM</b>UVM 1800.2-2020 on Verilator 5.054: no <code>UVM_ERROR</code> or <code>UVM_FATAL</code>, every transaction checked by the scoreboard.</div>
+    <div><b>Synthesis</b>Yosys maps to a generic reference cell library, with no vendor primitives. Large tops are synthesised hierarchically, with separately timed blocks kept as blackboxes.</div>
+    <div><b>Timing</b>OpenSTA on the mapped netlist: worst setup and hold slack both non-negative at the block's clock period.</div>
+  </div>
+</section>
+
+<section class="chapter" id="start">
+  <div class="ch-head"><h2><span class="no">3</span>Getting started</h2>
+  <p class="lede">From a fresh checkout to one of these blocks inside your own design. The flow runs in WSL2 on Ubuntu 24.04; checkout and build paths must not contain spaces.</p></div>
+  <ol class="steps">
+    <li><div><h3>Install the toolchain</h3>
+      <p>One script installs Verilator, Yosys, SymbiYosys, OpenSTA and the Python environment. <code>--uvm</code> adds the Verilator build and UVM library the UVM stage needs; <code>--no-root</code> installs everything without sudo.</p>
+<pre data-lang="bash">./scripts/setup_env.sh            # toolchain, venv, OpenSTA
+./scripts/setup_env.sh --uvm      # optional: Verilator 5.054 and UVM 2020-3.2
+export SOC_IP_VENV="$HOME/.venvs/soc-ip-portfolio"</pre></div></li>
+    <li><div><h3>Configure and run the regression</h3>
+      <p>CMake registers every stage of every block as a CTest test. Configuration prints which tools were found; a missing tool drops its stage rather than failing.</p>
+<pre data-lang="bash">cmake -S . -B build -G Ninja
+ctest --test-dir build --output-on-failure -j "$(nproc)"</pre></div></li>
+    <li><div><h3>Work on one block</h3>
+      <p>Tests are named <code>stage.category.block</code>, so a regular expression or a label selects one block, one category or one stage.</p>
+<pre data-lang="bash">ctest --test-dir build -R 'fifo_sync'          # every stage of one block
+ctest --test-dir build -L memory               # one category
+cmake --build build --target synth-all         # one stage, every block
+ls build/reports/{sim,synth,sta}               # what the run found</pre></div></li>
+    <li><div><h3>Instantiate a block</h3>
+      <p>Compile the block's <code>rtl/</code> files together with those of every block in its "Depends on" list. Ports follow one convention throughout: <code>clk</code>, active-low <code>rst_n</code> with asynchronous assertion and synchronous release, and <code>s_</code> for the sink side and <code>m_</code> for the source side of a ready/valid stream.</p>
+<pre data-lang="systemverilog">// fifo_sync depends on ram_sdp: compile both
+fifo_sync #(
+  .DATA_WIDTH (64),
+  .DEPTH      (32)
+) u_fifo (
+  .clk, .rst_n,
+  .s_valid (in_valid),  .s_ready (in_ready),  .s_data (in_data),
+  .m_valid (out_valid), .m_ready (out_ready), .m_data (out_data),
+  .level (), .full (), .empty (), .almost_full (), .almost_empty ()
+);</pre></div></li>
+    <li><div><h3>Bring its constraints along</h3>
+      <p>Each block ships a portable SDC fragment. Set the instance's hierarchical name and source it from your own constraints; an empty name means the block is the top.</p>
+<pre data-lang="tcl">set FIFO_INST u_fifo
+source ip/memory/fifo_sync/scripts/fifo_sync.sdc</pre></div></li>
+    <li><div><h3>Add a block of your own</h3>
+      <p>The generator copies the template, renames every file and identifier and registers the block. What it produces already passes the whole flow.</p>
+<pre data-lang="bash">python scripts/new_ip.py --category memory --name cache_line_buffer</pre></div></li>
+    <li><div><h3>Synthesise a large top hierarchically</h3>
+      <p>When a top is too large to synthesise flat, name the blocks that are synthesised and timed as IPs of their own. They stay blackboxes; the report lists them and STA times the logic between them.</p>
+<pre data-lang="bash"># in the block's CMakeLists.txt, inside add_ip(...)
+SYNTH_ARGS  --blackbox tfa_vu_lane --blackbox ram_sdp</pre></div></li>
+  </ol>
+</section>
+
+{{CHAPTERS}}
+
+<section class="chapter" id="appendix">
+  <div class="ch-head"><h2><span class="no">{{LAST_CH}}</span>Appendix</h2></div>
+  <h3>A. Flow results by block</h3>
+  <p class="muted">✓ passed, ✗ failed, · not part of the block's flow. From the same reports as the datasheets.</p>
+  {{MATRIX}}
+  <h3 style="margin-top:32px">B. Toolchain</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Tool</th><th>Version</th><th>Used for</th></tr></thead><tbody>
+    <tr><td>Verilator</td><td>5.020</td><td>Lint, cocotb simulation, SV testbenches</td></tr>
+    <tr><td>Verilator</td><td>5.054</td><td>UVM environments</td></tr>
+    <tr><td>Verible</td><td>v0.0-4298</td><td>Language and style lint</td></tr>
+    <tr><td>cocotb</td><td>1.9.2</td><td>Python testbenches</td></tr>
+    <tr><td>UVM</td><td>2020-3.2</td><td>IEEE 1800.2-2020 library</td></tr>
+    <tr><td>Yosys (YoWASP)</td><td>0.67</td><td>Synthesis to the generic cell library</td></tr>
+    <tr><td>SymbiYosys + Z3</td><td>with Yosys 0.67</td><td>Formal proofs</td></tr>
+    <tr><td>OpenSTA</td><td>3.1.0</td><td>Static timing analysis</td></tr>
+    <tr><td>CMake + Ninja</td><td>Ubuntu 24.04</td><td>Build and test runner</td></tr>
+  </tbody></table></div>
+  <h3 style="margin-top:32px">C. Naming conventions</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Object</th><th>Convention</th><th>Example</th></tr></thead><tbody>
+    <tr><td>Module, signal</td><td><code>lower_snake_case</code></td><td><code>write_pointer</code></td></tr>
+    <tr><td>Parameter, localparam</td><td><code>UPPER_SNAKE_CASE</code></td><td><code>DATA_WIDTH</code></td></tr>
+    <tr><td>Registered signal</td><td><code>_q</code> suffix where it clarifies</td><td><code>count_q</code></td></tr>
+    <tr><td>Active-low signal</td><td><code>_n</code> suffix</td><td><code>rst_n</code></td></tr>
+    <tr><td>Stream ports</td><td><code>s_</code> sink, <code>m_</code> source</td><td><code>s_valid</code>, <code>m_ready</code></td></tr>
+    <tr><td>Generate block</td><td><code>g_</code> prefix</td><td><code>g_per_lane</code></td></tr>
+    <tr><td>Assertion, property</td><td><code>a_</code>, <code>p_</code> prefix</td><td><code>a_no_overflow</code></td></tr>
+  </tbody></table></div>
+  <footer>SoC IP Portfolio, Apache-2.0. Generated from commit <code>{{COMMIT}}</code>, {{DATE}}.</footer>
+</section>
+</main>
+</div>
+<script>
+{
+  const find = document.getElementById('find');
+  const tree = document.querySelector('.toc .tree');
+  const none = document.getElementById('noresult');
+  const chips = [...document.querySelectorAll('.chip')];
+  find.addEventListener('input', () => {
+    const q = find.value.trim().toLowerCase();
+    let shown = 0;
+    for (const cat of tree.children) {
+      let any = false;
+      for (const li of cat.querySelectorAll('li')) {
+        const hit = !q || li.textContent.toLowerCase().includes(q);
+        li.classList.toggle('hide', !hit);
+        if (hit) { any = true; shown++; }
+      }
+      cat.classList.toggle('hide', !any);
+    }
+    for (const c of chips) c.style.opacity = !q || c.textContent.toLowerCase().includes(q) ? '' : '.25';
+    none.style.display = shown ? 'none' : 'block';
+  });
+  find.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const first = tree.querySelector('ul li:not(.hide) a');
+    if (first) location.hash = first.getAttribute('href').slice(1);
+  });
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.copy');
+    if (!b) return;
+    const text = b.closest('.code').querySelector('pre').innerText;
+    const done = ok => { b.textContent = ok ? 'Copied' : 'Select and copy'; setTimeout(() => b.textContent = 'Copy', 1600); };
+    try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch (err) { done(false); }
+  });
+
+  const links = new Map([...document.querySelectorAll('.toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  let current = null;
+  const spy = new IntersectionObserver(entries => {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      const a = links.get(en.target.id);
+      if (!a) continue;
+      if (current) current.classList.remove('on');
+      a.classList.add('on'); current = a;
+      if (a.closest('.tree') && window.innerWidth >= 1000) a.scrollIntoView({ block: 'nearest' });
+    }
+  }, { rootMargin: '0px 0px -75% 0px' });
+  for (const id of links.keys()) { const s = document.getElementById(id); if (s) spy.observe(s); }
+}
+</script>
+</body>
+</html>

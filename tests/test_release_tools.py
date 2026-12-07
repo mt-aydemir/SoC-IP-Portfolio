@@ -48,6 +48,8 @@ REPORTS = {
     "sim/bad.test_bad.xml":
         '<testsuites><testsuite><testcase name="a"><failure/></testcase></testsuite></testsuites>',
     "synth/good.json": json.dumps({"status": "pass", "total_cells": 128, "area": 209.4}),
+    "synth/top.json": json.dumps({"status": "pass", "total_cells": 900, "area": 1.5,
+                                  "blackboxes": ["leaf", "ram_sdp"]}),
     "sta/good.rpt": "  3.6870   slack (MET)\n  1.2500   slack (MET)\n",
     "sta/bad.rpt": "  -0.5000   slack (VIOLATED)\n",
     # Check-only: unconstrained paths print a negative slack nobody judges.
@@ -63,6 +65,7 @@ EXPECTED = {  # report -> (passed, text that must appear in its cell)
     "sim/good.test_good.xml": (True, "2/2 tests"),
     "sim/bad.test_bad.xml": (False, "0/1 tests"),
     "synth/good.json": (True, "128 cells"),
+    "synth/top.json": (True, "900 cells, area 1.5, without leaf, ram_sdp"),
     "sta/good.rpt": (True, "worst slack 1.25 ns"),
     "sta/bad.rpt": (False, "worst slack -0.5 ns"),
     "sta/check.sdc.rpt": (True, "constraints applied"),
@@ -111,7 +114,8 @@ def check_site(root: Path, tmp: Path) -> list[str]:
             "--reports", str(reports), "--out", str(out), "--commit", "abc123")
     if r.returncode != 0:
         return [f"build_site failed: {r.stderr}"]
-    for name in ("index.html", ".nojekyll", "reports/index.html", "reports/sta/good.rpt"):
+    for name in ("index.html", ".nojekyll", "reports/index.html", "reports/sta/good.rpt",
+                 "manual/index.html"):
         if not (out / name).is_file():
             errors.append(f"site is missing {name}")
     page = (out / "reports" / "index.html").read_text(encoding="utf-8")
@@ -121,8 +125,17 @@ def check_site(root: Path, tmp: Path) -> list[str]:
             errors.append(f"{rel}: expected a {'pass' if ok else 'fail'} cell linking it")
         if text not in page:
             errors.append(f"{rel}: summary text {text!r} missing")
-    if "7 of 11 reports passed" not in page:
+    if "8 of 12 reports passed" not in page:
         errors.append("headline count wrong")
+    if '<a href="../manual/index.html">' not in page:
+        errors.append("reports page does not link the manual")
+    manual = out / "manual" / "index.html"
+    if manual.is_file():
+        text = manual.read_text(encoding="utf-8")
+        for needle in ('id="ip-fifo_sync"', "{{", 'Block symbol of fifo_sync'):
+            present = needle in text
+            if present == (needle == "{{"):
+                errors.append(f"manual: {needle!r} {'left in' if present else 'missing'}")
     return errors
 
 

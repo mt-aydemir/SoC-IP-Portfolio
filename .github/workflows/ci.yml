@@ -139,6 +139,13 @@ jobs:
       - name: Build and run the cnn_accel driver self-test
         run: make -C sw/cnn_accel test
 
+      # The tfm_accel golden model is the reference of every tfm_accel RTL
+      # test; its own arithmetic is checked here against the host FPU.
+      - name: Build and run the tfm_accel golden-model self-test
+        run: |
+          make -C sw/tfm_accel test
+          python3 ip/ml/tfa_sfu/scripts/gen_sfu_tables.py --check
+
   #---------------------------------------------------------------------------
   # Documentation must build with warnings as errors.
   #---------------------------------------------------------------------------

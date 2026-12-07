@@ -17,6 +17,11 @@
 # reason ram_sp and bram_ctrl are not timed. In an implementation those
 # arrays are block RAM. The datapath the accelerator adds is timed through its
 # components: systolic_pe, systolic_array and requant_int8 all run STA.
+#
+# LINT_ARGS -Wno-SYNCASYNCNET: systolic_pe resets synchronously, so that its
+# multiply-accumulate fits a DSP block, while the control logic around it
+# keeps the portfolio's asynchronous reset. Verilator reports any net used
+# both ways; here that is the design, not an accident.
 #=============================================================================
 add_ip(
   NAME            cnn_accel
@@ -24,6 +29,7 @@ add_ip(
   SOURCES         rtl/cnn_accel_ctrl.sv
                   rtl/cnn_accel.sv
   DEPENDS         ram_sdp fifo_sync systolic_pe systolic_array requant_int8
+  LINT_ARGS       -Wno-SYNCASYNCNET
   SVTB            tb/tb_cnn_accel.sv
   COCOTB_MODULES  test_cnn_accel
   PARAMS          ARRAY_N=16 ACC_DEPTH=256 OUT_FIFO_DEPTH=64

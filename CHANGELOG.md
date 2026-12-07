@@ -11,6 +11,36 @@ the repository uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`tfa_softmax` RTL.** `ip/ml/tfa_softmax` implements the online softmax
+  specification bit for bit: per-lane pass 1 (`tfa_softmax_lane`), an
+  in-place merge tree over a narrow, per-lane registered port
+  (`tfa_softmax_merge`), pass 2 against output-FIFO credits, a circular row
+  buffer with up to four rows open. One beat per cycle for rows of about 88
+  beats or more at `LANES = 8`; 5 ns met with 2.79 ns of slack. Verified by
+  cocotb against the golden model (every bit), an SV testbench against
+  `$exp`, and a k-induction proof of the merge schedule. `tfa_sfu_exp` is now
+  `tfa_sfu_exparg` + `tfa_sfu_exp2`, the halves the softmax uses apart.
+- **Online softmax specification and model.** `docs/source/tfa_softmax_spec.md`
+  specifies `tfa_softmax`, a streaming softmax that finds the maximum and the
+  normaliser in one pass, keeping the running maximum as an integer power of
+  two so the rescale is an exact exponent subtraction, with a per-element
+  mask for causal and padding masks. `sw/tfm_accel/model/tfa_softmax.c` is its
+  golden model; `test_softmax` (in `make test`) shows the one-pass result equal
+  to the two-pass algorithm bit for bit and its accuracy no worse than the
+  vector unit's five-command sequence.
+- **Reference manual.** `scripts/build_manual.py` turns the catalogue into one
+  databook-style HTML page: a catalogue map, the verification flow, a getting
+  started walk-through, and a datasheet per IP with a block symbol drawn from
+  its RTL ports, its parameters, README sections, dependencies, and synthesis
+  and timing figures. Everything is read from the repository and the reports;
+  `build_site.py` publishes it at `manual/` on GitHub Pages and
+  `repo.release_tools` checks it is there.
+- **Hierarchical synthesis.** `run_synth.py --blackbox MODULE`, passed through
+  `add_ip(SYNTH_ARGS ...)`, keeps every instance of a block that is
+  synthesised and timed as its own IP as a blackbox, so a top too large for a
+  flat YoWASP run still gets a netlist and timing for the logic between those
+  blocks. The report lists the blackboxes. `tfa_vu` and `tfm_accel` use it
+  and are no longer `NO_SYNTH`/`NO_STA`.
 - **Delivery from CI.** A green push to `main` publishes the documentation to
   GitHub Pages with the same run's flow reports under `reports/`, summarised
   per IP and stage by `scripts/build_site.py`. A green tag `vX.Y.Z` becomes a
@@ -194,6 +224,13 @@ the repository uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Five IPs were synthesised at their RTL defaults, not at the simulated
+  configuration.** Yosys 0.67 (YoWASP) aborts on `hierarchy -chparam` for a
+  top with parameterised submodules, and `run_synth.py` fell back to the
+  defaults, marking `parameters_applied: false` in the report. It now retries
+  with the `chparam` command first, which works; `cnn_accel`, `fifo_async`,
+  `fifo_sync`, `nco` and `systolic_array` are synthesised and timed at their
+  `PARAMS`. The report records which method applied them.
 - **The report page marked `cnn_accel`'s constraint check as a timing
   failure.** A check-only report (`*.sdc.rpt`) prints the paths of a block the
   single-clock analysis cannot time, unconstrained ones included, and judges

@@ -8,6 +8,13 @@ and this IP is versioned independently under
 
 ## [Unreleased]
 
+### Changed
+
+- The reset is synchronous. A DSP block's registers reset only
+  synchronously, so with an asynchronous reset psum_out and the weight stay
+  in fabric next to the DSP: a 4x4 array mapped to DSP blocks on the K26
+  took 563 LUTs before and 51 after.
+
 ### Fixed
 
 - `scripts/systolic_pe.sdc` takes the instance as a hierarchical name, uses only

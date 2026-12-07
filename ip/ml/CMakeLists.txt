@@ -7,8 +7,17 @@
 #=============================================================================
 add_ip_category(ml
   systolic_pe
+  tfa_fp
+  tfa_sfu
+  tfa_softmax
+  tfa_vu_lane
+  tfa_vu
   requant_int8
   systolic_array
+  tfa_gemm
+  tfa_csr
+  tfa_dma
+  tfm_accel
   mac_array
   cnn_accel
 )
