@@ -71,6 +71,12 @@ endfunction()
 #                   which proves every assertion with SymbiYosys (k-induction)
 #                   and requires every cover statement to be reached
 #   FORMAL_DEPTH    induction and cover depth                    (default: 20)
+#   EQUIV_TOP       module checked for equivalence against a reference;
+#                   registers equiv.<cat>.<name>, which proves with eqy that
+#                   the current RTL of EQUIV_TOP behaves exactly as the
+#                   EQUIV_GOLD sources do: same outputs in every cycle, for
+#                   every input sequence from reset. For refactors that keep
+#                   the behaviour, e.g. a module split in two
 #   UVM_TOP         UVM testbench top module; registers, per configuration,
 #                   uvmbuild.<cat>.<name>.<cfg> and one uvm.<cat>.<name>.<cfg>.<test>
 #                   per test
@@ -90,6 +96,10 @@ endfunction()
 #   FORMAL_SOURCES  property wrapper files, relative to the IP directory
 #   FORMAL_PARAMS   NAME=VALUE parameters of FORMAL_TOP; PARAMS do not apply,
 #                   since proofs run at small configurations of their own
+#   EQUIV_GOLD      the reference sources, relative to the IP directory; read
+#                   with the IP's dependencies, so a reference that uses
+#                   unchanged submodules needs only its own files. Rules
+#                   matching renamed registers go in equiv/<EQUIV_TOP>.match
 #   UVM_SOURCES     the testbench's interface, package and top, in order
 #   UVM_TESTS       UVM test class names, each run in every configuration
 #   UVM_CONFIGS     parameter sets of UVM_TOP, each "NAME=VALUE[,NAME=VALUE]";
@@ -98,9 +108,9 @@ endfunction()
 function(add_ip)
   set(_opts    NO_LINT NO_SIM NO_SYNTH NO_STA FORMAL_MULTICLOCK)
   set(_one     NAME TOP CATEGORY CLOCK_PERIOD_NS CLOCK_PORT TIMESCALE SVTB SVTB_TOP
-               STA_SDC SDC_INST_VAR FORMAL_TOP FORMAL_DEPTH UVM_TOP)
+               STA_SDC SDC_INST_VAR FORMAL_TOP FORMAL_DEPTH EQUIV_TOP UVM_TOP)
   set(_multi   SOURCES DEPENDS COCOTB_MODULES PARAMS LINT_ARGS SYNTH_ARGS
-               SDC_VARS SDC_CLOCKS FORMAL_SOURCES FORMAL_PARAMS
+               SDC_VARS SDC_CLOCKS FORMAL_SOURCES FORMAL_PARAMS EQUIV_GOLD
                UVM_SOURCES UVM_TESTS UVM_CONFIGS)
   cmake_parse_arguments(IP "${_opts}" "${_one}" "${_multi}" ${ARGN})
 
@@ -389,6 +399,64 @@ function(add_ip)
       TIMEOUT ${SOC_IP_FORMAL_TIMEOUT})
     if(SOC_IP_ENABLE_LINT AND SOC_IP_VERILATOR AND NOT IP_NO_LINT)
       set_tests_properties(formal.${IP_CATEGORY}.${IP_NAME} PROPERTIES
+        FIXTURES_REQUIRED F_lint_${IP_NAME})
+    endif()
+  endif()
+
+  #---------------------------------------------------------------------------
+  # Stage 2c': equivalence check (eqy)
+  #
+  # The reference (gold) is the module as it was; the implementation (gate)
+  # is the current RTL. Both are read with the IP's other sources, minus, for
+  # the gold, the current file that defines EQUIV_TOP; eqy matches their
+  # registers by name, partitions the designs at the matched points and
+  # proves each partition with SymbiYosys.
+  #---------------------------------------------------------------------------
+  if(SOC_IP_ENABLE_EQUIV AND SOC_IP_EQY AND IP_EQUIV_TOP)
+    if(NOT IP_EQUIV_GOLD)
+      message(FATAL_ERROR "add_ip(${IP_NAME}): EQUIV_TOP needs EQUIV_GOLD")
+    endif()
+    set(_gold_srcs "")
+    foreach(_s IN LISTS IP_EQUIV_GOLD)
+      set(_abs "${CMAKE_CURRENT_SOURCE_DIR}/${_s}")
+      if(NOT EXISTS "${_abs}")
+        message(FATAL_ERROR "add_ip(${IP_NAME}): missing equivalence reference ${_abs}")
+      endif()
+      list(APPEND _gold_srcs "${_abs}")
+    endforeach()
+
+    # Match rules for registers a refactor renamed, beside the gold sources
+    set(_match_args "")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/equiv/${IP_EQUIV_TOP}.match")
+      set(_match_args --match "${CMAKE_CURRENT_SOURCE_DIR}/equiv/${IP_EQUIV_TOP}.match")
+    endif()
+
+    set(_equiv_cmd
+      "${SOC_IP_PYTHON}" "${SOC_IP_RUN_EQUIV}"
+        --eqy      "${SOC_IP_EQY}"
+        --top      "${IP_EQUIV_TOP}"
+        --name     "${IP_NAME}"
+        --out-dir  "${_out}/equiv"
+        --report   "${SOC_IP_REPORT_OUT}/equiv/${IP_NAME}.log"
+        ${_match_args}
+        --gold     ${_gold_srcs}
+        --sources  ${_all_srcs})
+
+    add_custom_target(equiv_${IP_NAME}
+      COMMAND ${_equiv_cmd}
+      WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+      COMMENT "[equiv] ${IP_CATEGORY}/${IP_NAME}"
+      VERBATIM)
+    add_dependencies(equiv-all equiv_${IP_NAME})
+
+    add_test(NAME equiv.${IP_CATEGORY}.${IP_NAME}
+             COMMAND ${_equiv_cmd}
+             WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
+    set_tests_properties(equiv.${IP_CATEGORY}.${IP_NAME} PROPERTIES
+      LABELS "equiv;formal;${IP_CATEGORY}"
+      TIMEOUT ${SOC_IP_EQUIV_TIMEOUT})
+    if(SOC_IP_ENABLE_LINT AND SOC_IP_VERILATOR AND NOT IP_NO_LINT)
+      set_tests_properties(equiv.${IP_CATEGORY}.${IP_NAME} PROPERTIES
         FIXTURES_REQUIRED F_lint_${IP_NAME})
     endif()
   endif()

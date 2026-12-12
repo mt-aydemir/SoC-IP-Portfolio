@@ -13,6 +13,7 @@
 #                                         # Yosys from PyPI into the venv
 #     ./scripts/setup_env.sh --uvm        # also build Verilator for UVM
 #     ./scripts/setup_env.sh --no-verible # skip the Verible lint binaries
+#     ./scripts/setup_env.sh --eqy        # also unpack the OSS CAD Suite, for eqy
 #
 # --uvm adds the UVM stage's toolchain, which no distribution packages: a
 # Verilator new enough for UVM (5.052 or later) built from source into
@@ -21,6 +22,11 @@
 # 2020-3.2 kit that Verilator ships in its test suite copied to
 # ~/tools/uvm-2020.3.2. No root is needed. The build compiles for a while
 # and wants about 2 GB of memory.
+#
+# --eqy adds the equivalence stage's checker. eqy is not on PyPI; it ships
+# with the YosysHQ OSS CAD Suite, whose pinned nightly is unpacked into
+# ~/tools/oss-cad-suite (about 700 MB to download, 3 GB unpacked). The flow
+# takes only eqy from it and keeps the suite off PATH.
 #
 # --no-root exists for machines where sudo is not available. It installs
 # CMake, Ninja and Yosys from PyPI, and builds OpenSTA against Tcl, SWIG, Bison
@@ -50,6 +56,9 @@ DO_STA=1
 DO_PIP_EDA=0
 DO_UVM=0
 DO_VERIBLE=1
+DO_EQY=0
+# The OSS CAD Suite publishes dated nightlies; the flow is verified against this one.
+OSS_CAD_DATE="${OSS_CAD_DATE:-2026-12-11}"
 # Verible publishes static Linux binaries; the release and its checksum are pinned.
 VERIBLE_TAG="${VERIBLE_TAG:-v0.0-4298-g085eef05}"
 VERIBLE_SHA256="${VERIBLE_SHA256:-ca83778c7c2b73272277bd670d1851c8caf973fd3283688aeb0d36d4b3598a90}"
@@ -65,7 +74,8 @@ for arg in "$@"; do
     --no-root)  DO_APT=0; DO_PIP_EDA=1 ;;
     --uvm)      DO_UVM=1 ;;
     --no-verible) DO_VERIBLE=0 ;;
-    -h|--help)  sed -n '2,30p' "$0"; exit 0 ;;
+    --eqy)      DO_EQY=1 ;;
+    -h|--help)  sed -n '2,36p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -333,6 +343,23 @@ if [ "$DO_UVM" = 1 ]; then
 fi
 
 #-----------------------------------------------------------------------------
+# 3c. OSS CAD Suite, for eqy (--eqy)
+#-----------------------------------------------------------------------------
+if [ "$DO_EQY" = 1 ]; then
+  if [ -x "$TOOLS/oss-cad-suite/bin/eqy" ]; then
+    say "OSS CAD Suite already in $TOOLS/oss-cad-suite"
+  else
+    TGZ="oss-cad-suite-linux-x64-${OSS_CAD_DATE//-/}.tgz"
+    say "Unpacking OSS CAD Suite $OSS_CAD_DATE into $TOOLS/oss-cad-suite"
+    mkdir -p "$TOOLS/src"
+    curl -fsSL -o "$TOOLS/src/$TGZ" \
+      "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/$OSS_CAD_DATE/$TGZ"
+    tar xzf "$TOOLS/src/$TGZ" -C "$TOOLS"
+    rm -f "$TOOLS/src/$TGZ"
+  fi
+fi
+
+#-----------------------------------------------------------------------------
 # 4. Verification
 #-----------------------------------------------------------------------------
 say "Toolchain summary"
@@ -356,6 +383,7 @@ check sta -version
 for v in "$TOOLS"/verible-*/bin/verible-verilog-lint; do
   [ -x "$v" ] && printf '  %-14s %s\n' "verible" "$("$v" --version | head -1)"
 done
+[ -x "$TOOLS/oss-cad-suite/bin/eqy" ] && printf '  %-14s %s\n' "eqy" "OSS CAD Suite ($TOOLS/oss-cad-suite)"
 for v in "$TOOLS"/verilator-*/bin/verilator; do
   [ -x "$v" ] && printf '  %-14s %s\n' "verilator-uvm" "$("$v" --version | head -1)"
 done

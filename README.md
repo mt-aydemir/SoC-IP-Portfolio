@@ -15,6 +15,7 @@ IP that fails any stage does not ship.
 | **Coverage** | Line, branch and toggle coverage of every block's own RTL, on demand |
 | **Simulation** | cocotb, plus a self-checking SystemVerilog testbench per IP |
 | **Formal** | SymbiYosys k-induction proofs for twenty blocks, CDC and clocking included |
+| **Equivalence** | eqy proofs that refactored RTL behaves exactly as the module it replaced |
 | **UVM** | UVM 1800.2-2020 environments for the APB and AXI4-Lite bridges, on Verilator |
 | **Synthesis** | Yosys, mapped to a generic reference standard cell library |
 | **Timing** | OpenSTA on the mapped netlist |
@@ -69,6 +70,7 @@ cmake --build build --target sim-all      # full simulation regression
 cmake --build build --target synth-all    # Yosys synthesis, every IP
 cmake --build build --target sta-all      # OpenSTA timing, every IP
 cmake --build build --target formal-all   # SymbiYosys proofs
+cmake --build build --target equiv-all    # eqy equivalence checks
 cmake --build build --target docs         # Sphinx HTML documentation
 
 ctest --test-dir build -L memory          # one category
@@ -110,6 +112,7 @@ clean, and only timed once it synthesises clean.
 | Simulation | cocotb + Verilator | Every testcase passes, and at least one ran |
 | Smoke test | Verilator `--binary` | Exits zero and prints `TEST PASSED` |
 | Formal | SymbiYosys + Z3 | Every assertion proved by k-induction, every cover reached |
+| Equivalence | eqy (OSS CAD Suite) | Every partition of the reference and the current RTL proved equal |
 | UVM | Verilator 5.052+, UVM 2020-3.2 | No UVM_ERROR or UVM_FATAL, every transaction checked |
 | Synthesis | Yosys | Maps to the generic cell library without errors |
 | Timing | OpenSTA | Worst setup and hold slack both non-negative |
@@ -126,6 +129,7 @@ ip/<category>/<ip_name>/
 ├── tb/            self-checking SystemVerilog testbench
 ├── cocotb/        Python test modules: directed, randomised, regression
 ├── formal/        property wrapper for SymbiYosys, where the block has one
+├── equiv/         reference (gold) RTL for an equivalence check, where one is kept
 ├── uvm/           UVM environment and testbench top, where the block has one
 ├── docs/          functional description, diagrams, parameter and port tables
 ├── scripts/       timing constraints and per-IP helpers

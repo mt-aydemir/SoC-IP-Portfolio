@@ -1,0 +1,6 @@
+# eqy match rules for the equivalence check of tfa_sfu_exp: the body of a
+# [match tfa_sfu_exp] section (scripts/run_equiv.py). The split moved the
+# registers into u_arg (tfa_sfu_exparg) and u_exp2 (tfa_sfu_exp2) under their
+# old names; match them by name without the instance prefix. The valid
+# pipeline v, cut in two by the split, is left unmatched.
+gate-match /u_(?:arg|exp2)\.((?:big0|gelu0|gelu1|mx0|neg1|p_q|q0|sign0|small0|t_q|up0|e0_q|e1_q|idx_q|n4_q|n_q|r4_q|r_q)(?:\[[0-9]+\])?)/ \1

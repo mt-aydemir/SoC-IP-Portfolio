@@ -102,6 +102,27 @@ elseif(SOC_IP_SBY)
 endif()
 
 #-----------------------------------------------------------------------------
+# eqy - equivalence checking
+#
+# eqy is not packaged with YoWASP; it comes with the YosysHQ OSS CAD Suite,
+# which setup_env.sh --eqy unpacks to ~/tools/oss-cad-suite. Only eqy is
+# taken from there: the suite's own Yosys and Verilator are newer than the
+# ones the flow is verified against, so it is never put on PATH, and its eqy
+# launcher finds the suite's Yosys and SymbiYosys by itself. SOC_IP_EQY
+# overrides the search.
+#-----------------------------------------------------------------------------
+find_program(SOC_IP_EQY NAMES eqy
+             HINTS "$ENV{SOC_IP_EQY_HOME}/bin" "$ENV{HOME}/tools/oss-cad-suite/bin"
+             NO_DEFAULT_PATH)
+if(NOT SOC_IP_EQY)
+  find_program(SOC_IP_EQY NAMES eqy)
+endif()
+set(SOC_IP_EQUIV_STATUS "not found (setup_env.sh --eqy)")
+if(SOC_IP_EQY)
+  set(SOC_IP_EQUIV_STATUS "${SOC_IP_EQY}")
+endif()
+
+#-----------------------------------------------------------------------------
 # Verilator for UVM, and the UVM kit
 #
 # UVM needs Verilator 5.052 or later, which Ubuntu does not package; the
@@ -187,4 +208,5 @@ set(SOC_IP_RUN_SVTB   "${SOC_IP_SCRIPT_DIR}/run_svtb.py"       CACHE INTERNAL ""
 set(SOC_IP_RUN_SYNTH  "${SOC_IP_SCRIPT_DIR}/run_synth.py"      CACHE INTERNAL "")
 set(SOC_IP_RUN_STA    "${SOC_IP_SCRIPT_DIR}/run_sta.py"        CACHE INTERNAL "")
 set(SOC_IP_RUN_FORMAL "${SOC_IP_SCRIPT_DIR}/run_formal.py"     CACHE INTERNAL "")
+set(SOC_IP_RUN_EQUIV  "${SOC_IP_SCRIPT_DIR}/run_equiv.py"      CACHE INTERNAL "")
 set(SOC_IP_RUN_UVM    "${SOC_IP_SCRIPT_DIR}/run_uvm.py"        CACHE INTERNAL "")

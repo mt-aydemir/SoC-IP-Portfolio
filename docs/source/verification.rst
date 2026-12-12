@@ -274,6 +274,26 @@ Each reset is assumed low at the start and released once, at any time and
 in either order across domains - one reset per domain, as the headers
 specify.
 
+Equivalence checks
+------------------
+
+A refactor that is meant to keep the behaviour - a module split in two,
+logic moved between pipeline stages - is proved rather than re-simulated.
+The module as it was is kept under ``equiv/gold/``, verbatim from the commit
+before the change, and ``equiv.<category>.<name>`` runs eqy on it and the
+current RTL: both are flattened, their registers matched by name, and every
+partition between matched points proved equal with SymbiYosys. The check
+passes only when every partition is; a single flipped bit in the reference
+fails it at the partition that holds the bit.
+
+``tfa_sfu`` carries one: ``tfa_sfu_exp``, split into ``tfa_sfu_exparg`` and
+``tfa_sfu_exp2`` for ``tfa_softmax``, is proved equal to the undivided module
+of commit 03ffc93, all 20 partitions, in about 15 seconds.
+
+eqy is not on PyPI. ``setup_env.sh --eqy`` unpacks the pinned OSS CAD Suite
+to ``~/tools/oss-cad-suite``, of which the flow uses only eqy; without it,
+the equivalence tests are not registered and the configure summary says so.
+
 What is proved
 --------------
 

@@ -11,6 +11,12 @@ the repository uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Equivalence stage.** `add_ip(EQUIV_TOP ... EQUIV_GOLD ...)` registers
+  `equiv.<category>.<name>`: eqy, from the OSS CAD Suite that
+  `setup_env.sh --eqy` unpacks, proves the current RTL of a module equal to
+  a reference copy kept under `equiv/gold/`. The first one proves the split
+  `tfa_sfu_exp` equal to the module before the split; a mutated reference
+  fails it. Without eqy the stage is not registered.
 - **`tfa_softmax` RTL.** `ip/ml/tfa_softmax` implements the online softmax
   specification bit for bit: per-lane pass 1 (`tfa_softmax_lane`), an
   in-place merge tree over a narrow, per-lane registered port

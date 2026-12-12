@@ -36,6 +36,10 @@ the ordering is enforced by the test runner rather than by convention.
      - SymbiYosys + Z3
      - ``scripts/run_formal.py``
      - Every assertion proved by k-induction and every cover reached
+   * - 2c'
+     - eqy (OSS CAD Suite)
+     - ``scripts/run_equiv.py``
+     - Every partition of the reference and the current RTL proved equal
    * - 2d
      - Verilator 5.052+ and UVM 2020-3.2
      - ``scripts/run_uvm.py``
@@ -151,6 +155,16 @@ Arguments
    * - ``UVM_CONFIGS``
      - Parameter sets of ``UVM_TOP``, each ``NAME=VALUE[,NAME=VALUE]``; one
        build each. Without it, one build at the testbench's defaults.
+   * - ``EQUIV_TOP``
+     - Module checked for equivalence. Registers ``equiv.<category>.<name>``,
+       which proves with eqy that the current RTL of the module behaves
+       exactly as the reference does, cycle for cycle, from any input
+       sequence. For refactors meant to keep the behaviour.
+   * - ``EQUIV_GOLD``
+     - The reference sources, under ``equiv/gold/``, read with the IP's other
+       sources minus the current definition of ``EQUIV_TOP``. Rules mapping
+       registers a refactor renamed go in ``equiv/<EQUIV_TOP>.match``, as the
+       body of an eqy ``[match]`` section.
    * - ``FORMAL_PARAMS``
      - ``NAME=VALUE`` parameters of the wrapper. ``PARAMS`` do not apply:
        proofs run at small configurations of their own.
@@ -218,6 +232,7 @@ configure summary states exactly what was found:
      Yosys          : Yosys 0.33
      OpenSTA        : /home/user/.local/bin/sta
      Formal         : /home/user/.venvs/soc-ip-portfolio/bin/yowasp-sby + z3
+     Equivalence    : /home/user/tools/oss-cad-suite/bin/eqy
      UVM            : Verilator 5.054 + UVM 2020-3.2 (/home/user/tools/uvm-2020.3.2)
      cocotb python  : /home/user/.venvs/soc-ip-portfolio/bin/python (cocotb 1.9.2)
      Sphinx         : /home/user/.venvs/soc-ip-portfolio/bin/sphinx-build
