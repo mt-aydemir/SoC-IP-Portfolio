@@ -175,7 +175,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 <main>
 <section class="cover" id="overview">
   <h1>SoC IP Portfolio Reference Manual</h1>
-  <p class="lede">{{N_IP}} synthesisable SystemVerilog blocks in {{N_CAT}} categories, plus {{N_EX}} integration examples. Every block is vendor-independent and goes through the same open-tool flow, in order: Verilator lint, cocotb and SystemVerilog simulation, SymbiYosys proofs where the block has properties, UVM where it has a bus, Yosys synthesis and OpenSTA timing. This manual holds a datasheet for each one.</p>
+  <p class="lede">{{N_IP}} synthesisable SystemVerilog blocks in {{N_CAT}} categories, plus {{N_EX}} integration examples. Every block is vendor-independent and goes through the same open-tool flow, in order: Verilator lint, cocotb and SystemVerilog simulation, SymbiYosys proofs where the block has properties, eqy equivalence where a refactor kept a reference, UVM where it has a bus, Yosys synthesis and OpenSTA timing. This manual holds a datasheet for each one.</p>
   <div class="figs">
     <div><b>{{N_IP}}</b><span>IP blocks</span></div>
     <div><b>{{N_OK}}/{{N_RUNS}}</b><span>flow reports passing</span></div>
@@ -188,7 +188,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 
 <section class="chapter" id="catalogue">
   <div class="ch-head"><h2><span class="no">1</span>The catalogue at a glance</h2>
-  <p class="lede">Each chip is one block. Its seven cells are the flow's stages, left to right: lint, cocotb, SV testbench, formal, UVM, synthesis and timing. Filled green means that stage ran and passed; an empty cell means the block has no such stage.</p></div>
+  <p class="lede">Each chip is one block. Its eight cells are the flow's stages, left to right: lint, cocotb, SV testbench, formal, equivalence, UVM, synthesis and timing. Filled green means that stage ran and passed; an empty cell means the block has no such stage.</p></div>
   <div class="map">{{MAP}}</div>
   <p class="legend"><span><span class="strip"><i class="ok"></i></span>passed</span><span><span class="strip"><i class="bad"></i></span>failed</span><span><span class="strip"><i class="none" style="outline:1px solid var(--plane2);outline-offset:-1px;background:transparent"></i></span>not part of this block's flow</span></p>
 </section>
@@ -204,7 +204,7 @@ table{font-size:13px}th,td{padding:6px 4px}
         <circle cx="40" cy="96" r="12" class="node hl"/><text x="40" y="60" text-anchor="middle" class="st">RTL</text><text x="40" y="136" text-anchor="middle" class="tool">ip/*/rtl</text>
         <circle cx="185" cy="96" r="12" class="node"/><text x="185" y="60" text-anchor="middle" class="st">Lint</text><text x="185" y="136" text-anchor="middle" class="tool">Verilator -Wall</text><text x="185" y="156" text-anchor="middle" class="tool">Verible</text>
         <circle cx="330" cy="96" r="12" class="node"/><text x="330" y="60" text-anchor="middle" class="st">Simulation</text><text x="330" y="136" text-anchor="middle" class="tool">cocotb 1.9.2</text><text x="330" y="156" text-anchor="middle" class="tool">SV testbench</text>
-        <circle cx="475" cy="96" r="12" class="node"/><text x="475" y="60" text-anchor="middle" class="st">Formal</text><text x="475" y="136" text-anchor="middle" class="tool">SymbiYosys + Z3</text><text x="475" y="156" text-anchor="middle" class="tool">k-induction</text>
+        <circle cx="475" cy="96" r="12" class="node"/><text x="475" y="60" text-anchor="middle" class="st">Formal</text><text x="475" y="136" text-anchor="middle" class="tool">SymbiYosys + Z3</text><text x="475" y="156" text-anchor="middle" class="tool">k-induction</text><text x="475" y="176" text-anchor="middle" class="tool">eqy equivalence</text>
         <circle cx="620" cy="96" r="12" class="node"/><text x="620" y="60" text-anchor="middle" class="st">UVM</text><text x="620" y="136" text-anchor="middle" class="tool">UVM 2020-3.2</text><text x="620" y="156" text-anchor="middle" class="tool">Verilator 5.054</text>
         <circle cx="765" cy="96" r="12" class="node"/><text x="765" y="60" text-anchor="middle" class="st">Synthesis</text><text x="765" y="136" text-anchor="middle" class="tool">Yosys 0.67</text><text x="765" y="156" text-anchor="middle" class="tool">generic cells</text>
         <circle cx="910" cy="96" r="12" class="node"/><text x="910" y="60" text-anchor="middle" class="st">Timing</text><text x="910" y="136" text-anchor="middle" class="tool">OpenSTA 3.1.0</text><text x="910" y="156" text-anchor="middle" class="tool">setup and hold</text>
@@ -213,12 +213,13 @@ table{font-size:13px}th,td{padding:6px 4px}
       <text x="40" y="206" class="tool">gate: each stage starts only when the one before it has passed for that block</text>
     </svg>
     </div>
-    <figcaption>The route every block takes from source to published report. Formal and UVM run where a block has properties or a bus; the other stages run for every block.</figcaption>
+    <figcaption>The route every block takes from source to published report. Formal, equivalence and UVM run where a block has properties, a reference or a bus; the other stages run for every block.</figcaption>
   </figure>
   <div class="stages">
     <div><b>Lint</b>Verilator <code>--lint-only -Wall</code>: zero errors and zero warnings. Verible checks language and style across RTL, testbenches and wrappers.</div>
     <div><b>Simulation</b>cocotb on Verilator 5.020: every test passes and at least one ran. A self-checking SystemVerilog testbench must print <code>TEST PASSED</code>.</div>
     <div><b>Formal</b>SymbiYosys with Z3: every assertion proved by k-induction, every cover statement reached.</div>
+    <div><b>Equivalence</b>eqy from the OSS CAD Suite: a refactored module proved equal, cycle for cycle, to the reference copy of it kept under <code>equiv/gold/</code>.</div>
     <div><b>UVM</b>UVM 1800.2-2020 on Verilator 5.054: no <code>UVM_ERROR</code> or <code>UVM_FATAL</code>, every transaction checked by the scoreboard.</div>
     <div><b>Synthesis</b>Yosys maps to a generic reference cell library, with no vendor primitives. Large tops are synthesised hierarchically, with separately timed blocks kept as blackboxes.</div>
     <div><b>Timing</b>OpenSTA on the mapped netlist: worst setup and hold slack both non-negative at the block's clock period.</div>
@@ -230,7 +231,7 @@ table{font-size:13px}th,td{padding:6px 4px}
   <p class="lede">From a fresh checkout to one of these blocks inside your own design. The flow runs in WSL2 on Ubuntu 24.04; checkout and build paths must not contain spaces.</p></div>
   <ol class="steps">
     <li><div><h3>Install the toolchain</h3>
-      <p>One script installs Verilator, Yosys, SymbiYosys, OpenSTA and the Python environment. <code>--uvm</code> adds the Verilator build and UVM library the UVM stage needs; <code>--no-root</code> installs everything without sudo.</p>
+      <p>One script installs Verilator, Yosys, SymbiYosys, OpenSTA and the Python environment. <code>--uvm</code> adds the Verilator build and UVM library the UVM stage needs, <code>--eqy</code> the OSS CAD Suite for eqy; <code>--no-root</code> installs everything without sudo.</p>
 <pre data-lang="bash">./scripts/setup_env.sh            # toolchain, venv, OpenSTA
 ./scripts/setup_env.sh --uvm      # optional: Verilator 5.054 and UVM 2020-3.2
 export SOC_IP_VENV="$HOME/.venvs/soc-ip-portfolio"</pre></div></li>
@@ -286,6 +287,7 @@ SYNTH_ARGS  --blackbox tfa_vu_lane --blackbox ram_sdp</pre></div></li>
     <tr><td>UVM</td><td>2020-3.2</td><td>IEEE 1800.2-2020 library</td></tr>
     <tr><td>Yosys (YoWASP)</td><td>0.67</td><td>Synthesis to the generic cell library</td></tr>
     <tr><td>SymbiYosys + Z3</td><td>with Yosys 0.67</td><td>Formal proofs</td></tr>
+    <tr><td>eqy</td><td>OSS CAD Suite 2026-12-11</td><td>Equivalence checks</td></tr>
     <tr><td>OpenSTA</td><td>3.1.0</td><td>Static timing analysis</td></tr>
     <tr><td>CMake + Ninja</td><td>Ubuntu 24.04</td><td>Build and test runner</td></tr>
   </tbody></table></div>

@@ -22,7 +22,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-STAGES = ("lint", "sim", "svtb", "formal", "uvm", "synth", "sta")
+STAGES = ("lint", "sim", "svtb", "formal", "equiv", "uvm", "synth", "sta")
 SLACK = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s+slack\s+\((MET|VIOLATED)\)", re.M)
 
 
@@ -71,6 +71,9 @@ def read_log(path: Path, stage: str) -> tuple[bool, str]:
     text = path.read_text(encoding="utf-8", errors="replace")
     if stage == "formal":
         return "DONE (PASS" in text, "proved" if "DONE (PASS" in text else "not proved"
+    if stage == "equiv":
+        ok = "Successfully proved designs equivalent" in text
+        return ok, "equivalent" if ok else "not proved"
     if stage == "svtb":
         ok = "TEST PASSED" in text and "TEST FAILED" not in text
         return ok, "passed" if ok else "failed"

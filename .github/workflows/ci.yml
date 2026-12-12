@@ -61,9 +61,10 @@ jobs:
   #---------------------------------------------------------------------------
   # The toolchain is the one the flow is verified against, provisioned by the
   # same script a developer runs: Verilator 5.020 from Ubuntu 24.04, and
-  # setup_env.sh --no-root --uvm for the rest - Yosys pinned to 0.67 with
-  # SymbiYosys and Z3 in the venv, OpenSTA 3.1.0 from source, and Verilator
-  # 5.054 with UVM 2020-3.2. The source builds are cached against the script.
+  # setup_env.sh --no-root --uvm --eqy for the rest - Yosys pinned to 0.67 with
+  # SymbiYosys and Z3 in the venv, OpenSTA 3.1.0 from source, Verilator
+  # 5.054 with UVM 2020-3.2, and eqy from the OSS CAD Suite of 2026-12-11.
+  # The source builds are cached against the script.
   regression:
     name: Lint, simulate, prove, synthesise, time
     runs-on: ubuntu-24.04
@@ -92,7 +93,7 @@ jobs:
 
       - name: Toolchain
         run: |
-          ./scripts/setup_env.sh --no-root --uvm
+          ./scripts/setup_env.sh --no-root --uvm --eqy
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Configure
@@ -104,7 +105,7 @@ jobs:
           cmake -S . -B build -G Ninja -DSOC_IP_WAVES=OFF -DSOC_IP_SYNTH_TIMEOUT=2400 \
             | tee build/configure.log
           # A missing tool only drops its stage, so a green run would hide it.
-          if grep -E '^--   (Verilator|Yosys|OpenSTA|Formal|UVM|Verible|cocotb python) +:.*(not found|MISSING|no SMT solver)' \
+          if grep -E '^--   (Verilator|Yosys|OpenSTA|Formal|Equivalence|UVM|Verible|cocotb python) +:.*(not found|MISSING|no SMT solver)' \
                build/configure.log; then
             echo "::error::a flow stage has no tool"; exit 1
           fi

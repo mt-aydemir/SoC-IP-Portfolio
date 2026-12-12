@@ -43,14 +43,14 @@ CAT_TITLE = {
     "crypto": "Cryptography", "clocking": "Clocking and reset",
     "cdc": "Clock domain crossing", "examples": "Integration examples",
 }
-STAGES = ["lint", "sim", "svtb", "formal", "uvm", "synth", "sta"]
+STAGES = ["lint", "sim", "svtb", "formal", "equiv", "uvm", "synth", "sta"]
 STAGE_TITLE = {"lint": "Lint", "sim": "cocotb", "svtb": "SV testbench",
-               "formal": "Formal", "uvm": "UVM", "synth": "Synthesis",
+               "formal": "Formal", "equiv": "Equivalence", "uvm": "UVM", "synth": "Synthesis",
                "sta": "Timing"}
 
 ADD_IP_KEYS = {"NAME", "TOP", "CATEGORY", "CLOCK_PERIOD_NS", "CLOCK_PORT",
                "TIMESCALE", "SVTB", "SVTB_TOP", "STA_SDC", "SDC_INST_VAR",
-               "FORMAL_TOP", "FORMAL_DEPTH", "UVM_TOP", "SOURCES", "DEPENDS",
+               "FORMAL_TOP", "FORMAL_DEPTH", "EQUIV_TOP", "EQUIV_GOLD", "UVM_TOP", "SOURCES", "DEPENDS",
                "COCOTB_MODULES", "PARAMS", "LINT_ARGS", "SYNTH_ARGS",
                "SDC_VARS", "SDC_CLOCKS", "FORMAL_SOURCES", "FORMAL_PARAMS",
                "UVM_SOURCES", "UVM_TESTS", "UVM_CONFIGS", "NO_LINT", "NO_SIM",
